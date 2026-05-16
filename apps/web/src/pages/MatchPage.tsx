@@ -26,7 +26,7 @@ type FlatItem =
 // --- MatchPage component ---
 
 export default function MatchPage() {
-  const { results, warnings, loading, error, hasRun, runMatch, upgradeTo } = useMatchRun();
+  const { results, warnings, unmatched, loading, error, hasRun, runMatch, upgradeTo } = useMatchRun();
   const { stores, loading: storesLoading } = useStores();
   const { usage, loading: usageLoading, refresh: refreshUsage } = useUsage();
   const { summary, loading: summaryLoading } = useDeadStockSummary();
@@ -48,6 +48,10 @@ export default function MatchPage() {
   const [deptDropdownOpen, setDeptDropdownOpen] = useState(false);
   const [storeFilter, setStoreFilter] = useState('');
   const [minUnits, setMinUnits] = useState(0);
+
+  // --- EE state (D-09, D-10, D-11) ---
+  const [eeSelectedKeys, setEeSelectedKeys] = useState<Set<string>>(new Set());
+  const [eePdfLoading, setEePdfLoading] = useState(false);
 
   // Derived: true when org is at their monthly run limit (works for Free and Pro; enterprise limit=-1 never at limit)
   const isAtLimit = usage != null && usage.limit !== -1 && usage.count >= usage.limit;
@@ -81,6 +85,11 @@ export default function MatchPage() {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [deptDropdownOpen]);
+
+  // Auto-select all EE candidates when unmatched list changes (D-10)
+  useEffect(() => {
+    setEeSelectedKeys(new Set(unmatched.map(item => `${item.sku}::${item.sourceStore}`)));
+  }, [unmatched]);
 
   // Scroll container ref for virtualization
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -211,6 +220,26 @@ export default function MatchPage() {
     });
   }, []);
 
+  const handleEeExportPdf = useCallback(async () => {
+    if (eeSelectedUnmatched.length === 0 || eePdfLoading) return;
+    setEePdfLoading(true);
+    try {
+      const [{ pdf }, { EthicalExchangePDF }] = await Promise.all([
+        import('@react-pdf/renderer'),
+        import('../components/EthicalExchangePDF'),
+      ]);
+      const blob = await pdf(<EthicalExchangePDF items={eeSelectedUnmatched} orgName={orgName} />).toBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pharmiq-ee-listing-${new Date().toISOString().split('T')[0]}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setEePdfLoading(false);
+    }
+  }, [eeSelectedUnmatched, orgName, eePdfLoading]);
+
   // --- Filter-derived data ---
 
   const filteredResults = useMemo(() => {
@@ -237,6 +266,11 @@ export default function MatchPage() {
   }, [results]);
 
   const anyFilterActive = rangedFilter !== 'all' || selectedDepts.size > 0 || storeFilter !== '' || minUnits > 0;
+
+  // Derived: EE items currently selected for export
+  const eeSelectedUnmatched = unmatched.filter(item =>
+    eeSelectedKeys.has(`${item.sku}::${item.sourceStore}`)
+  );
 
   // --- Flat list for virtualization ---
 
