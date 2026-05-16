@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: Phase 17 shipped — all 11 UAT tests passed, pushed to main
-stopped_at: Completed 18-01-PLAN.md
-last_updated: "2026-05-16T03:41:52.093Z"
-last_activity: 2026-05-16 — Phase 17 UAT 11/11 passed, pushed to origin/main
+status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-04) delivered
+stopped_at: Completed 18-02-PLAN.md
+last_updated: "2026-05-16T03:47:15Z"
+last_activity: 2026-05-16 — Phase 18 both plans complete; EE PDF component and UI section shipped
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 6
-  completed_plans: 5
-  percent: 83
+  completed_plans: 6
+  percent: 100
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 ## Current Position
 
-Phase: 17 (complete)
-Plan: 17-02 (complete)
-Status: Phase 17 shipped — all 11 UAT tests passed, pushed to main
-Last activity: 2026-05-16 — Phase 17 UAT 11/11 passed, pushed to origin/main
+Phase: 18 (complete)
+Plan: 18-02 (complete)
+Status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-04) delivered
+Last activity: 2026-05-16 — Phase 18 both plans complete; EE PDF component and UI section shipped
 
-Progress: [████████░░] 83%
+Progress: [██████████] 100%
 
 ## v1.2 Phases
 
@@ -38,7 +38,7 @@ Progress: [████████░░] 83%
 |-------|------|--------------|--------|
 | 16 | Department + Ranged Column Parsing | TABLE-01, TABLE-02 | Complete |
 | 17 | Table Filters + Responsive Layout | TABLE-03..07 | Complete |
-| 18 | Ethical Exchange Export | EE-01..04 | Not started |
+| 18 | Ethical Exchange Export | EE-01..04 | Complete 2026-05-16 |
 | 19 | Dead Stock Scorecard | SCORE-01..04 | Not started |
 
 ## Performance Metrics
@@ -78,6 +78,7 @@ Progress: [████████░░] 83%
 | Phase 07-is-ranged-schema-fix P01 | 45 | 4 tasks | 7 files |
 | Phase 10 P01 | 10 | 3 tasks | 3 files |
 | Phase 18 P01 | 8 min | 4 tasks | 4 files |
+| Phase 18 P02 | 3 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -127,6 +128,9 @@ Recent decisions affecting current work:
 - [Phase 17-01]: minUnits filters on bestMatch.qtyToTransfer only (primary match); sub-rows inherit parent visibility
 - [Phase ?]: [Phase 18-01]: matchTransfers captures items with no SKU in rouData index AND items failing sell-through/months-cover as unmatched
 - [Phase ?]: [Phase 18-01]: sourceStore added by match.ts during aggregation, not inside matchTransfers, to preserve pure function contract
+- [Phase 18-02]: EthicalExchangePDF uses portrait A4 (no orientation prop) — landscape would misalign D-13 column flex ratios
+- [Phase 18-02]: Free-tier upgrade button calls /api/billing/create-checkout with tier: 'pro' directly — not via handleUpgrade which depends on upgradeTo state being non-null from a 429/403 error
+- [Phase 18-02]: colMuted color for EE blank cells is #94A3B8 (lighter than TransferReportPDF #475569) to visually signal pharmacist fill-in fields
 
 ### Roadmap Evolution
 
@@ -149,6 +153,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-05-16T03:41:29.885Z
-Stopped at: Completed 18-01-PLAN.md
+Last session: 2026-05-16T03:47:15Z
+Stopped at: Completed 18-02-PLAN.md
 Resume file: None
