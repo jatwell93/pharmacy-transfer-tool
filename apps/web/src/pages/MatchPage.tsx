@@ -910,6 +910,197 @@ export default function MatchPage() {
         )}
       </section>
 
+      {/* Ethical Exchange section (D-08) — only after a match run */}
+      {hasRun && (
+        <section className="mt-8">
+          <h2
+            className="text-base font-semibold text-[var(--color-text-primary)] mb-4"
+            style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+          >
+            Ethical Exchange
+          </h2>
+
+          {usage?.plan_tier === 'pro' || usage?.plan_tier === 'enterprise' ? (
+            /* --- Pro/Enterprise: full candidate table (EE-01, EE-02, EE-03) --- */
+            unmatched.length === 0 ? (
+              <div className="flex items-center justify-center py-8 rounded-lg border border-[var(--color-border-light)]">
+                <p className="text-[13px] text-[var(--color-text-muted)]">
+                  No unmatched dead stock items — all items found internal transfer destinations.
+                </p>
+              </div>
+            ) : (
+              <div>
+                {/* Section sub-heading with counts and export button (D-11) */}
+                <div
+                  className="flex items-center justify-between mb-3"
+                  style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+                >
+                  <span className="text-[13px] text-[var(--color-text-secondary)]">
+                    Ethical Exchange Candidates — {unmatched.length} item{unmatched.length !== 1 ? 's' : ''},{' '}
+                    {eeSelectedUnmatched.length} selected
+                  </span>
+                  <div className="flex items-center gap-3">
+                    {/* Select all / Deselect all toggle (D-10) */}
+                    {eeSelectedKeys.size === unmatched.length ? (
+                      <button
+                        type="button"
+                        onClick={() => setEeSelectedKeys(new Set())}
+                        className="text-[13px] text-[var(--color-teal)] hover:underline"
+                      >
+                        Deselect all
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEeSelectedKeys(new Set(unmatched.map(item => `${item.sku}::${item.sourceStore}`)))
+                        }
+                        className="text-[13px] text-[var(--color-teal)] hover:underline"
+                      >
+                        Select all
+                      </button>
+                    )}
+                    {/* Export PDF button (D-11) — disabled when zero selected */}
+                    <button
+                      type="button"
+                      onClick={handleEeExportPdf}
+                      disabled={eeSelectedUnmatched.length === 0 || eePdfLoading}
+                      className={`text-[13px] font-semibold rounded-md px-4 min-h-[36px] flex items-center gap-2 transition-colors ${
+                        eeSelectedUnmatched.length === 0
+                          ? 'bg-[#0F766E]/40 text-white cursor-not-allowed'
+                          : 'bg-[#0F766E] text-white hover:bg-[#0D6A63]'
+                      }`}
+                      style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+                      aria-label="Export Ethical Exchange listing as PDF"
+                    >
+                      {eePdfLoading ? 'Preparing...' : 'Export PDF'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Candidate table (D-10) — columns: SKU | Description | Source Store | SOH | Cost */}
+                <div className="border border-[var(--color-border-light)] rounded-lg overflow-hidden">
+                  {/* Header row */}
+                  <div className="grid grid-cols-[36px_1fr_1.5fr_1fr_80px_90px] bg-[var(--color-surface-gray)] border-b border-[var(--color-border-light)]">
+                    <div className="h-10" />
+                    {['SKU', 'Description', 'Source Store', 'SOH', 'Cost'].map(h => (
+                      <div
+                        key={h}
+                        className="px-3 py-2.5 text-[13px] font-semibold text-[var(--color-text-secondary)]"
+                      >
+                        {h}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Data rows */}
+                  {unmatched.map((item, index) => {
+                    const key = `${item.sku}::${item.sourceStore}`;
+                    const checked = eeSelectedKeys.has(key);
+                    return (
+                      <div
+                        key={key}
+                        className={`grid grid-cols-[36px_1fr_1.5fr_1fr_80px_90px] items-center border-b border-[var(--color-border-light)] hover:bg-[var(--color-surface-gray)] transition-colors cursor-pointer ${
+                          index % 2 === 0 ? 'bg-[var(--color-surface)]' : 'bg-[var(--color-surface-gray)]'
+                        }`}
+                        onClick={() => {
+                          setEeSelectedKeys(prev => {
+                            const next = new Set(prev);
+                            next.has(key) ? next.delete(key) : next.add(key);
+                            return next;
+                          });
+                        }}
+                      >
+                        {/* Checkbox */}
+                        <div className="flex items-center justify-center py-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {}}  // controlled by row onClick above
+                            className="accent-[var(--color-teal)] w-4 h-4"
+                            aria-label={`Select ${item.sku}`}
+                            onClick={e => e.stopPropagation()}  // prevent double-toggle
+                          />
+                        </div>
+                        <div className="px-3 py-2.5 text-[13px] font-medium text-[var(--color-text-primary)] truncate">
+                          {item.sku}
+                        </div>
+                        <div className="px-3 py-2.5 text-[13px] text-[var(--color-text-secondary)] truncate">
+                          {item.description}
+                        </div>
+                        <div className="px-3 py-2.5 text-[13px] text-[var(--color-text-secondary)] truncate">
+                          {item.sourceStore}
+                        </div>
+                        <div className="px-3 py-2.5 text-[13px] text-[var(--color-text-primary)] font-medium">
+                          {item.soh.toFixed(0)}
+                        </div>
+                        <div className="px-3 py-2.5 text-[13px] text-[var(--color-text-secondary)]">
+                          ${item.cost.toFixed(2)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          ) : (
+            /* --- Free-tier teaser panel (EE-04) --- */
+            <div
+              className="rounded-lg border border-[var(--color-border-light)] p-6 flex flex-col items-center gap-4"
+              style={{ background: 'linear-gradient(135deg, #F0FDF4 0%, #FFFBEB 100%)' }}
+            >
+              <div className="flex items-center gap-2">
+                <Lock size={20} color="#0F766E" aria-hidden="true" />
+                <h3
+                  className="text-base font-semibold text-[var(--color-text-primary)]"
+                  style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+                >
+                  Ethical Exchange Export
+                </h3>
+              </div>
+              <p
+                className="text-[13px] text-[var(--color-text-secondary)] text-center max-w-md"
+                style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+              >
+                Pro users can identify dead stock with no internal match and download a pre-filled
+                PDF listing for{' '}
+                <a
+                  href="https://ethicalexchange.com.au"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#0F766E] hover:underline"
+                >
+                  ethicalexchange.com.au
+                </a>
+                . Upgrade to Pro to unlock this feature.
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await fetchApi('/api/billing/create-checkout', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ tier: 'pro' }),
+                    });
+                    if (res.ok) {
+                      const { url } = (await res.json()) as { url: string };
+                      window.location.href = url;
+                    }
+                  } catch {
+                    // Silently fail — user can retry
+                  }
+                }}
+                className="bg-[#D97706] text-white font-semibold text-[13px] rounded-md px-5 py-2.5 hover:bg-[#B45309] transition-colors"
+                style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+              >
+                Upgrade to Pro
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Upgrade modal overlay (D-04, D-07, D-08) — tier-specific copy based on upgradeTo */}
       {showUpgradeModal && (
         <div
