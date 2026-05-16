@@ -17,7 +17,7 @@ import { neon } from '@neondatabase/serverless';
 import type { Env, Variables } from '../types';
 import { withOrgContext } from '../db/client';
 import { matchTransfers } from '../matcher';
-import type { DeadStockItem, RouItem, MatchResult, DataQualityWarning } from '../matcher';
+import type { DeadStockItem, RouItem, MatchResult, DataQualityWarning, UnmatchedItem } from '../matcher';
 import { PLAN_LIMITS, type PlanTier } from '../lib/plans';
 
 const matchRoute = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -191,14 +191,16 @@ matchRoute.post('/match', async (c) => {
     // Loop matchTransfers per dead-stock store, merge results and deduplicate warnings
     const allResults: MatchResult[] = [];
     const allWarnings: DataQualityWarning[] = [];
+    const allUnmatched: UnmatchedItem[] = [];
     const seenWarnings = new Set<string>();
 
     for (const [storeName, items] of storeDeadStock) {
-      const { results, warnings } = matchTransfers(items, rouData, {
+      const { results, warnings, unmatched } = matchTransfers(items, rouData, {
         originStore: storeName,
         monthsCoverTarget,
       });
       allResults.push(...results);
+      allUnmatched.push(...unmatched.map(item => ({ ...item, sourceStore: storeName })));  // D-03: sourceStore added here
       for (const w of warnings) {
         const key = `${w.sku}::${w.field}`;
         if (!seenWarnings.has(key)) {
@@ -208,7 +210,7 @@ matchRoute.post('/match', async (c) => {
       }
     }
 
-    return c.json({ results: allResults, warnings: allWarnings });
+    return c.json({ results: allResults, warnings: allWarnings, unmatched: allUnmatched });
   } catch (err) {
     console.error('[match] handler error:', err);
     return c.json({ error: 'Match run failed — please try again.' }, 500);
