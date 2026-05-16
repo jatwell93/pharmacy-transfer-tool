@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: completed
-stopped_at: Phase 17 shipped — UAT 11/11 passed, pushed to main
-last_updated: "2026-05-16T00:00:00.000Z"
-last_activity: "2026-05-16 — Phase 17 complete: UAT passed (11/11), pushed to origin/main"
+status: Phase 17 shipped — all 11 UAT tests passed, pushed to main
+stopped_at: Phase 18 context gathered
+last_updated: "2026-05-16T02:51:51.322Z"
+last_activity: 2026-05-16 — Phase 17 UAT 11/11 passed, pushed to origin/main
 progress:
   total_phases: 4
   completed_phases: 2
@@ -146,6 +146,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-05-14T13:45:50.173Z
-Stopped at: Completed Phase 17 Plan 01 — filter strip + filteredResults
-Resume file: None
+Last session: 2026-05-16T02:51:51.307Z
+Stopped at: Phase 18 context gathered
+Resume file: .planning/phases/18-ethical-exchange-export/18-CONTEXT.md
