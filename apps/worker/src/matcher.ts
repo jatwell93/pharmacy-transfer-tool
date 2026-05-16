@@ -58,7 +58,13 @@ export interface DataQualityWarning {
 export interface MatchTransfersResult {
   results: MatchResult[];
   warnings: DataQualityWarning[];
+  unmatched: DeadStockItem[];  // items with no valid destination match (sourceStore added by match.ts per D-03)
 }
+
+// UnmatchedItem = DeadStockItem + sourceStore (D-01, D-03)
+// sourceStore is NOT added here — matchTransfers is pure and does not know the caller's store name.
+// match.ts adds sourceStore during aggregation.
+export type UnmatchedItem = DeadStockItem & { sourceStore: string };
 
 // --- Internal Constants ---
 
@@ -117,6 +123,7 @@ export function matchTransfers(
 ): MatchTransfersResult {
   const warnings: DataQualityWarning[] = [];
   const results: MatchResult[] = [];
+  const unmatched: DeadStockItem[] = [];
 
   // Step 1: Validate and filter dead stock items
   const validDeadStock: DeadStockItem[] = [];
@@ -170,7 +177,10 @@ export function matchTransfers(
   // Step 4: Match each valid dead stock item against destination stores
   for (const item of validDeadStock) {
     const potentialMatches = skuIndex.get(item.sku.toLowerCase());
-    if (!potentialMatches || potentialMatches.length === 0) continue;
+    if (!potentialMatches || potentialMatches.length === 0) {
+      unmatched.push(item);  // no destination store stocks this SKU — capture as unmatched (D-02)
+      continue;
+    }
 
     const minRequiredRou = item.soh / SELL_THROUGH_LIMIT_MONTHS;
 
@@ -202,7 +212,10 @@ export function matchTransfers(
       });
     }
 
-    if (destinationMatches.length === 0) continue;
+    if (destinationMatches.length === 0) {
+      unmatched.push(item);  // validDeadStock items only — skipped-before-loop items excluded (D-04)
+      continue;
+    }
 
     // Sort: ranged-first, then ROU descending; tiebreaker store name (Section 3)
     destinationMatches.sort((a, b) => {
@@ -224,5 +237,5 @@ export function matchTransfers(
     });
   }
 
-  return { results, warnings };
+  return { results, warnings, unmatched };
 }
