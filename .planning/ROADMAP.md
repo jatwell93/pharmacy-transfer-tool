@@ -122,5 +122,5 @@ Plans:
 | 15. 3-Tier Billing | v1.1 | 2/2 | Complete | 2026-04-26 |
 | 16. Department + Ranged Column Parsing | v1.2 | 0/2 | In progress | - |
 | 17. Table Filters + Responsive Layout | v1.2 | 2/2 | Complete   | 2026-05-14 |
-| 18. Ethical Exchange Export | v1.2 | 0/? | Not started | - |
+| 18. Ethical Exchange Export | v1.2 | 1/2 | In Progress|  |
 | 19. Dead Stock Scorecard | v1.2 | 0/? | Not started | - |

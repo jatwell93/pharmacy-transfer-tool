@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: Phase 18 planned — 2 plans created and verified (18-01, 18-02)
-stopped_at: Phase 18 plans ready for execution
-last_updated: "2026-05-16T00:00:00.000Z"
-last_activity: 2026-05-16 — Phase 18 plans written and verification passed
+status: Phase 17 shipped — all 11 UAT tests passed, pushed to main
+stopped_at: Completed 18-01-PLAN.md
+last_updated: "2026-05-16T03:41:52.093Z"
+last_activity: 2026-05-16 — Phase 17 UAT 11/11 passed, pushed to origin/main
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 6
-  completed_plans: 4
-  percent: 50
+  completed_plans: 5
+  percent: 83
 ---
 
 # Project State
@@ -30,7 +30,7 @@ Plan: 17-02 (complete)
 Status: Phase 17 shipped — all 11 UAT tests passed, pushed to main
 Last activity: 2026-05-16 — Phase 17 UAT 11/11 passed, pushed to origin/main
 
-Progress: [██████████] 100%
+Progress: [████████░░] 83%
 
 ## v1.2 Phases
 
@@ -77,6 +77,7 @@ Progress: [██████████] 100%
 | Phase 04-matching-algorithm P02 | 247 | 2 tasks | 4 files |
 | Phase 07-is-ranged-schema-fix P01 | 45 | 4 tasks | 7 files |
 | Phase 10 P01 | 10 | 3 tasks | 3 files |
+| Phase 18 P01 | 8 min | 4 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -124,6 +125,8 @@ Recent decisions affecting current work:
 - [Phase 17-01]: filteredResults feeds flatItems (virtualization) but not PostMatchChart or CostReport — charts/cost use unfiltered results
 - [Phase 17-01]: storeFilter matches either sourceStore or bestMatch.store (inclusive OR) — one filter catches both ends of a transfer
 - [Phase 17-01]: minUnits filters on bestMatch.qtyToTransfer only (primary match); sub-rows inherit parent visibility
+- [Phase ?]: [Phase 18-01]: matchTransfers captures items with no SKU in rouData index AND items failing sell-through/months-cover as unmatched
+- [Phase ?]: [Phase 18-01]: sourceStore added by match.ts during aggregation, not inside matchTransfers, to preserve pure function contract
 
 ### Roadmap Evolution
 
@@ -146,6 +149,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-05-16T02:51:51.307Z
-Stopped at: Phase 18 context gathered
-Resume file: .planning/phases/18-ethical-exchange-export/18-CONTEXT.md
+Last session: 2026-05-16T03:41:29.885Z
+Stopped at: Completed 18-01-PLAN.md
+Resume file: None

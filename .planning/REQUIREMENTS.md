@@ -18,7 +18,7 @@
 
 ## Category: Ethical Exchange Export (Pro only)
 
-- [ ] **EE-01**: User can see which dead stock items have no internal match (no store in the network can absorb them) and are flagged as Ethical Exchange candidates automatically
+- [x] **EE-01**: User can see which dead stock items have no internal match (no store in the network can absorb them) and are flagged as Ethical Exchange candidates automatically
 - [ ] **EE-02**: User can review the auto-selected Ethical Exchange candidates and confirm or deselect individual items before export
 - [ ] **EE-03**: User can download a printable PDF listing for confirmed items, pre-filled with FRED-known fields (item name, units per pack, quantity to sell); user completes expiry date, price, state, and cold chain status manually before submitting to ethicalexchange.com.au
 - [ ] **EE-04**: Free-tier users see an Ethical Exchange teaser panel with an upgrade prompt (Pro required)
