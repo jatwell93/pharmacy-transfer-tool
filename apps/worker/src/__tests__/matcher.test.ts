@@ -252,4 +252,72 @@ describe("matchTransfers", () => {
       expect(results[0].bestMatch.isRanged).toBe(true);
     });
   });
+
+  describe("unmatched capture", () => {
+    const opts: MatchOptions = { originStore: "OriginStore", monthsCoverTarget: 3 };
+
+    it("captures item with no SKU in rouData as unmatched", () => {
+      const deadStock: DeadStockItem[] = [
+        { sku: "NOMATCH", soh: 10, description: "No Match Item", cost: 5, isRanged: false, department: "" },
+      ];
+      const rouData: RouItem[] = [{ sku: "OTHER", store: "DestStore", rou: 5, isRanged: false }];
+      const { results, unmatched } = matchTransfers(deadStock, rouData, opts);
+      expect(results).toHaveLength(0);
+      expect(unmatched).toHaveLength(1);
+      expect(unmatched[0].sku).toBe("NOMATCH");
+    });
+
+    it("captures item that fails sell-through filter as unmatched", () => {
+      // soh=120, destROU=5 => minRequiredRou = 120/12 = 10; dest.rou=5 < 10 => fails filter
+      const deadStock: DeadStockItem[] = [
+        { sku: "SKU001", soh: 120, description: "Item", cost: 5, isRanged: false, department: "" },
+      ];
+      const rouData: RouItem[] = [{ sku: "SKU001", store: "DestStore", rou: 5, isRanged: false }];
+      const { results, unmatched } = matchTransfers(deadStock, rouData, opts);
+      expect(results).toHaveLength(0);
+      expect(unmatched).toHaveLength(1);
+      expect(unmatched[0].sku).toBe("SKU001");
+    });
+
+    it("captures item that fails months-cover cap as unmatched", () => {
+      // dest already at cap: destSoh=15, monthsCover=3, rou=5 => cap = 3*5-15 = 0 => qtyToTransfer < 0.05 => fails
+      const deadStock: DeadStockItem[] = [
+        { sku: "SKU002", soh: 10, description: "Item", cost: 5, isRanged: false, department: "" },
+      ];
+      const rouData: RouItem[] = [{ sku: "SKU002", store: "DestStore", rou: 5, isRanged: false, soh: 15 }];
+      const { results, unmatched } = matchTransfers(deadStock, rouData, opts);
+      expect(results).toHaveLength(0);
+      expect(unmatched).toHaveLength(1);
+    });
+
+    it("does NOT capture item with NaN soh (data quality skip) as unmatched", () => {
+      const deadStock: DeadStockItem[] = [
+        { sku: "BADSOH", soh: NaN, description: "Bad Item", cost: 5, isRanged: false, department: "" },
+      ];
+      const rouData: RouItem[] = [{ sku: "BADSOH", store: "DestStore", rou: 5, isRanged: false }];
+      const { results, unmatched, warnings } = matchTransfers(deadStock, rouData, opts);
+      expect(results).toHaveLength(0);
+      expect(unmatched).toHaveLength(0);  // D-04: not included
+      expect(warnings).toHaveLength(1);   // but a warning IS emitted
+    });
+
+    it("does NOT capture item with empty SKU as unmatched", () => {
+      const deadStock: DeadStockItem[] = [
+        { sku: "", soh: 10, description: "Empty SKU", cost: 5, isRanged: false, department: "" },
+      ];
+      const rouData: RouItem[] = [{ sku: "", store: "DestStore", rou: 5, isRanged: false }];
+      const { unmatched } = matchTransfers(deadStock, rouData, opts);
+      expect(unmatched).toHaveLength(0);  // D-04: not included
+    });
+
+    it("returns empty unmatched when all items have valid destination matches", () => {
+      const deadStock: DeadStockItem[] = [
+        { sku: "MATCH", soh: 10, description: "Matched", cost: 5, isRanged: false, department: "" },
+      ];
+      const rouData: RouItem[] = [{ sku: "MATCH", store: "DestStore", rou: 5, isRanged: false }];
+      const { results, unmatched } = matchTransfers(deadStock, rouData, opts);
+      expect(results).toHaveLength(1);
+      expect(unmatched).toHaveLength(0);
+    });
+  });
 });
