@@ -91,6 +91,12 @@ export default function MatchPage() {
     setEeSelectedKeys(new Set(unmatched.map(item => `${item.sku}::${item.sourceStore}`)));
   }, [unmatched]);
 
+  // Derived: EE items currently selected for export (must be before handleEeExportPdf)
+  const eeSelectedUnmatched = useMemo(
+    () => unmatched.filter(item => eeSelectedKeys.has(`${item.sku}::${item.sourceStore}`)),
+    [unmatched, eeSelectedKeys]
+  );
+
   // Scroll container ref for virtualization
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -266,11 +272,6 @@ export default function MatchPage() {
   }, [results]);
 
   const anyFilterActive = rangedFilter !== 'all' || selectedDepts.size > 0 || storeFilter !== '' || minUnits > 0;
-
-  // Derived: EE items currently selected for export
-  const eeSelectedUnmatched = unmatched.filter(item =>
-    eeSelectedKeys.has(`${item.sku}::${item.sourceStore}`)
-  );
 
   // --- Flat list for virtualization ---
 
