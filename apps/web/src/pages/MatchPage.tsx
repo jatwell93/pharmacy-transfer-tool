@@ -1017,10 +1017,16 @@ export default function MatchPage() {
                           <input
                             type="checkbox"
                             checked={checked}
-                            onChange={() => {}}  // controlled by row onClick above
+                            onChange={() => {
+                              setEeSelectedKeys(prev => {
+                                const next = new Set(prev);
+                                next.has(key) ? next.delete(key) : next.add(key);
+                                return next;
+                              });
+                            }}
                             className="accent-[var(--color-teal)] w-4 h-4"
                             aria-label={`Select ${item.sku}`}
-                            onClick={e => e.stopPropagation()}  // prevent double-toggle
+                            onClick={e => e.stopPropagation()}  // prevent row onClick double-toggle
                           />
                         </div>
                         <div className="px-3 py-2.5 text-[13px] font-medium text-[var(--color-text-primary)] truncate">
