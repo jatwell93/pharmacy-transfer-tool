@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-04) delivered
-stopped_at: Completed 18-02-PLAN.md
-last_updated: "2026-05-16T03:47:15Z"
-last_activity: 2026-05-16 — Phase 18 both plans complete; EE PDF component and UI section shipped
+status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-09) delivered
+stopped_at: Completed 18-03-PLAN.md
+last_updated: "2026-05-30T00:00:00Z"
+last_activity: 2026-05-30 — 18-03 shipped; EE PDF now landscape, grouped by store, with SKU + suggested-price columns and discount selector
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 7
+  completed_plans: 7
   percent: 100
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 ## Current Position
 
 Phase: 18 (complete)
-Plan: 18-02 (complete)
-Status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-04) delivered
-Last activity: 2026-05-16 — Phase 18 both plans complete; EE PDF component and UI section shipped
+Plan: 18-03 (complete)
+Status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-09) delivered
+Last activity: 2026-05-30 — 18-03 shipped; EE PDF landscape + grouped + SKU/suggested-price columns + discount selector
 
 Progress: [██████████] 100%
 
@@ -38,7 +38,7 @@ Progress: [██████████] 100%
 |-------|------|--------------|--------|
 | 16 | Department + Ranged Column Parsing | TABLE-01, TABLE-02 | Complete |
 | 17 | Table Filters + Responsive Layout | TABLE-03..07 | Complete |
-| 18 | Ethical Exchange Export | EE-01..04 | Complete 2026-05-16 |
+| 18 | Ethical Exchange Export | EE-01..09 | Complete 2026-05-30 |
 | 19 | Dead Stock Scorecard | SCORE-01..04 | Not started |
 
 ## Performance Metrics
@@ -79,6 +79,7 @@ Progress: [██████████] 100%
 | Phase 10 P01 | 10 | 3 tasks | 3 files |
 | Phase 18 P01 | 8 min | 4 tasks | 4 files |
 | Phase 18 P02 | 3 min | 3 tasks | 2 files |
+| Phase 18 P03 | ~10 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -131,6 +132,10 @@ Recent decisions affecting current work:
 - [Phase 18-02]: EthicalExchangePDF uses portrait A4 (no orientation prop) — landscape would misalign D-13 column flex ratios
 - [Phase 18-02]: Free-tier upgrade button calls /api/billing/create-checkout with tier: 'pro' directly — not via handleUpgrade which depends on upgradeTo state being non-null from a 429/403 error
 - [Phase 18-02]: colMuted color for EE blank cells is #94A3B8 (lighter than TransferReportPDF #475569) to visually signal pharmacist fill-in fields
+- [Phase 18-03]: EthicalExchangePDF switched to landscape A4 with re-balanced 10-col flex — deliberately reverses 18-02 portrait decision (the goal of this plan)
+- [Phase 18-03]: EE suggested price = cost × (1 − discount/100), a discounted offload price BELOW cost; header shows basis as "Suggested Price (X% off)" per UAT-6 "configurable % off cost"
+- [Phase 18-03]: EE PDF rows grouped by sourceStore (alpha-sorted) with teal sub-heading bands; groups use wrap={false} to avoid splitting a store across pages
+- [Phase 18-03]: discount selector (5/10/15/20/25%, default 20%) placed on its own row above the EE candidate table per user direction during execution
 
 ### Roadmap Evolution
 
