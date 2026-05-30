@@ -52,6 +52,7 @@ export default function MatchPage() {
   // --- EE state (D-09, D-10, D-11) ---
   const [eeSelectedKeys, setEeSelectedKeys] = useState<Set<string>>(new Set());
   const [eePdfLoading, setEePdfLoading] = useState(false);
+  const [eeDiscount, setEeDiscount] = useState<number>(20); // suggested-price % off cost (EE-08)
 
   // Derived: true when org is at their monthly run limit (works for Free and Pro; enterprise limit=-1 never at limit)
   const isAtLimit = usage != null && usage.limit !== -1 && usage.count >= usage.limit;
@@ -234,7 +235,7 @@ export default function MatchPage() {
         import('@react-pdf/renderer'),
         import('../components/EthicalExchangePDF'),
       ]);
-      const blob = await pdf(<EthicalExchangePDF items={eeSelectedUnmatched} orgName={orgName} />).toBlob();
+      const blob = await pdf(<EthicalExchangePDF items={eeSelectedUnmatched} orgName={orgName} discount={eeDiscount} />).toBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -244,7 +245,7 @@ export default function MatchPage() {
     } finally {
       setEePdfLoading(false);
     }
-  }, [eeSelectedUnmatched, orgName, eePdfLoading]);
+  }, [eeSelectedUnmatched, orgName, eePdfLoading, eeDiscount]);
 
   // --- Filter-derived data ---
 
@@ -977,6 +978,34 @@ export default function MatchPage() {
                       {eePdfLoading ? 'Preparing...' : 'Export PDF'}
                     </button>
                   </div>
+                </div>
+
+                {/* Suggested listing price discount selector (EE-08) */}
+                <div
+                  className="flex items-center gap-2 mb-3"
+                  style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+                >
+                  <span className="text-[13px] text-[var(--color-text-secondary)]">
+                    Suggested listing price:
+                  </span>
+                  <div className="inline-flex rounded-md border border-[var(--color-border-light)] overflow-hidden">
+                    {[5, 10, 15, 20, 25].map(pct => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setEeDiscount(pct)}
+                        aria-pressed={eeDiscount === pct}
+                        className={`text-[13px] font-medium px-3 min-h-[32px] border-r border-[var(--color-border-light)] last:border-r-0 transition-colors ${
+                          eeDiscount === pct
+                            ? 'bg-[#0F766E] text-white'
+                            : 'bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-gray)]'
+                        }`}
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[13px] text-[var(--color-text-muted)]">off cost</span>
                 </div>
 
                 {/* Candidate table (D-10) — columns: SKU | Description | Source Store | SOH | Cost */}

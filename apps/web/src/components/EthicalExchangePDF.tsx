@@ -1,25 +1,29 @@
 // apps/web/src/components/EthicalExchangePDF.tsx
 // PharmIQ Ethical Exchange Listing — @react-pdf/renderer document component.
-// Portrait A4. Pre-fills FRED-known fields; blanks signal pharmacist fill-in.
+// Landscape A4, grouped by source store. Pre-fills FRED-known fields + a suggested
+// listing price (configurable % off cost); blanks signal pharmacist fill-in.
 // Uses Helvetica — no external font loading (same pattern as TransferReportPDF.tsx).
 
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import type { UnmatchedItem } from '../hooks/useMatchRun';
 
-// --- Column definitions (D-13) ---
+// --- Column definitions (EE-05..EE-09) ---
+// Landscape order: pre-filled cols first (SKU → Suggested Price), then blank fill-in cols.
 const COLUMNS = [
-  { header: 'Item Name',    flex: 3   },
-  { header: 'Strength',     flex: 1   },
-  { header: 'Units/Pkt',    flex: 1   },
-  { header: 'Qty',          flex: 0.8 },
-  { header: 'Expiry',       flex: 1   },
-  { header: 'Price ex GST', flex: 1   },
-  { header: 'State',        flex: 0.8 },
-  { header: 'Cold Chain',   flex: 0.8 },
+  { key: 'sku',       header: 'SKU',            flex: 1.2, prefilled: true  },
+  { key: 'name',      header: 'Item Name',      flex: 3,   prefilled: true  },
+  { key: 'qty',       header: 'Qty',            flex: 0.8, prefilled: true  },
+  { key: 'price',     header: 'Price ex GST',   flex: 1.2, prefilled: true  },
+  { key: 'suggested', header: 'Suggested Price', flex: 1.4, prefilled: true }, // header gets discount suffix
+  { key: 'strength',  header: 'Strength',       flex: 1,   prefilled: false },
+  { key: 'units',     header: 'Units/Pkt',      flex: 1,   prefilled: false },
+  { key: 'expiry',    header: 'Expiry',         flex: 1,   prefilled: false },
+  { key: 'state',     header: 'State',          flex: 0.9, prefilled: false },
+  { key: 'cold',      header: 'Cold Chain',     flex: 1,   prefilled: false },
 ] as const;
 
 // --- Styles ---
-// Mirror TransferReportPDF style tokens exactly for visual consistency (D-14, D-15).
+// Mirror TransferReportPDF style tokens for visual consistency (D-14, D-15).
 const styles = StyleSheet.create({
   page: {
     padding: 32,
@@ -54,6 +58,18 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 4,
     borderBottom: '1.5px solid #CBD5E1',
+  },
+  // Store sub-heading band (EE-05)
+  storeHeadingRow: {
+    backgroundColor: '#0F766E',
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    marginTop: 8,
+  },
+  storeHeadingText: {
+    fontSize: 9,
+    fontFamily: 'Helvetica-Bold',
+    color: '#FFFFFF',
   },
   tableRow: {
     flexDirection: 'row',
@@ -99,15 +115,45 @@ const styles = StyleSheet.create({
 interface EthicalExchangePDFProps {
   items: UnmatchedItem[];
   orgName: string;
+  discount: number; // % off cost for the suggested listing price (EE-07, EE-08)
+}
+
+// Group items by source store, sorted alphabetically (EE-05).
+function groupByStore(items: UnmatchedItem[]): [string, UnmatchedItem[]][] {
+  const map = new Map<string, UnmatchedItem[]>();
+  for (const item of items) {
+    const list = map.get(item.sourceStore);
+    if (list) list.push(item);
+    else map.set(item.sourceStore, [item]);
+  }
+  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
+
+// Header label for a column — suggested price gets the discount suffix (EE-07).
+function headerLabel(col: (typeof COLUMNS)[number], discount: number): string {
+  return col.key === 'suggested' ? `Suggested Price (${discount}% off)` : col.header;
+}
+
+// Pre-filled cell value for a given column; blank cols render fill-in underscores.
+function cellValue(col: (typeof COLUMNS)[number], item: UnmatchedItem, discount: number): string {
+  switch (col.key) {
+    case 'sku':       return item.sku;
+    case 'name':      return item.description;
+    case 'qty':       return item.soh.toFixed(0);
+    case 'price':     return `$${item.cost.toFixed(2)}`;
+    case 'suggested': return `$${(item.cost * (1 - discount / 100)).toFixed(2)}`;
+    default:          return '____';
+  }
 }
 
 // --- Component ---
-export function EthicalExchangePDF({ items, orgName }: EthicalExchangePDFProps) {
+export function EthicalExchangePDF({ items, orgName, discount }: EthicalExchangePDFProps) {
   const generatedDate = new Date().toISOString().split('T')[0];
+  const groups = groupByStore(items);
 
   return (
     <Document title="PharmIQ — Ethical Exchange Listing" author="PharmIQ">
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" orientation="landscape" style={styles.page}>
 
         {/* Header (D-14) */}
         <View style={styles.header}>
@@ -121,36 +167,39 @@ export function EthicalExchangePDF({ items, orgName }: EthicalExchangePDFProps) 
         </View>
 
         {/* Table header row */}
-        <View style={styles.tableHeaderRow}>
+        <View style={styles.tableHeaderRow} fixed>
           {COLUMNS.map(col => (
-            <Text key={col.header} style={[styles.colHeader, { flex: col.flex }]}>
-              {col.header}
+            <Text key={col.key} style={[styles.colHeader, { flex: col.flex }]}>
+              {headerLabel(col, discount)}
             </Text>
           ))}
         </View>
 
-        {/* Data rows (D-06, D-07) */}
-        {items.map((item, index) => (
-          <View
-            key={`${item.sku}-${item.sourceStore}`}
-            style={index % 2 === 0 ? styles.tableRow : styles.tableRowAlt}
-          >
-            {/* Item Name — pre-filled (D-06) */}
-            <Text style={[styles.col, { flex: COLUMNS[0].flex }]}>{item.description}</Text>
-            {/* Strength — blank (D-07) */}
-            <Text style={[styles.colMuted, { flex: COLUMNS[1].flex }]}>____</Text>
-            {/* Units/Pkt — blank (D-07) */}
-            <Text style={[styles.colMuted, { flex: COLUMNS[2].flex }]}>____</Text>
-            {/* Qty — pre-filled as integer SOH (D-06) */}
-            <Text style={[styles.col, { flex: COLUMNS[3].flex }]}>{item.soh.toFixed(0)}</Text>
-            {/* Expiry — blank (D-07) */}
-            <Text style={[styles.colMuted, { flex: COLUMNS[4].flex }]}>____</Text>
-            {/* Price ex GST — pre-filled (D-06) */}
-            <Text style={[styles.col, { flex: COLUMNS[5].flex }]}>${item.cost.toFixed(2)}</Text>
-            {/* State — blank (D-07) */}
-            <Text style={[styles.colMuted, { flex: COLUMNS[6].flex }]}>____</Text>
-            {/* Cold Chain — blank (D-07) */}
-            <Text style={[styles.colMuted, { flex: COLUMNS[7].flex }]}>____</Text>
+        {/* Grouped data rows (EE-05, EE-06, EE-07) */}
+        {groups.map(([store, storeItems]) => (
+          <View key={store} wrap={false}>
+            {/* Store sub-heading band */}
+            <View style={styles.storeHeadingRow}>
+              <Text style={styles.storeHeadingText}>
+                {store} — {storeItems.length} item{storeItems.length !== 1 ? 's' : ''}
+              </Text>
+            </View>
+            {/* Item rows */}
+            {storeItems.map((item, index) => (
+              <View
+                key={`${item.sku}-${item.sourceStore}`}
+                style={index % 2 === 0 ? styles.tableRow : styles.tableRowAlt}
+              >
+                {COLUMNS.map(col => (
+                  <Text
+                    key={col.key}
+                    style={[col.prefilled ? styles.col : styles.colMuted, { flex: col.flex }]}
+                  >
+                    {cellValue(col, item, discount)}
+                  </Text>
+                ))}
+              </View>
+            ))}
           </View>
         ))}
 
