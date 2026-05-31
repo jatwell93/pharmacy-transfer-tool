@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-09) delivered
-stopped_at: Completed 18-03-PLAN.md
-last_updated: "2026-05-30T00:00:00Z"
-last_activity: 2026-05-30 — 18-03 shipped; EE PDF now landscape, grouped by store, with SKU + suggested-price columns and discount selector
+status: Phase 18 verified complete — Ethical Exchange Export (EE-01..EE-09), UAT 10/10
+stopped_at: Phase 18 UAT passed (10/10)
+last_updated: "2026-06-01T00:00:00Z"
+last_activity: 2026-06-01 — Phase 18 UAT complete (10/10); fixed EE PDF row-clipping on store-group overflow (wrap={false})
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 7
   completed_plans: 7
   percent: 100
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-13)
 
 **Core value:** A pharmacy manager uploads all store reports and instantly sees exactly which stores should exchange dead stock — with a months-cover cap so receiving stores never become overstocked.
-**Current focus:** Phase 17 shipped — ready for Phase 18 (Ethical Exchange Export)
+**Current focus:** Phase 18 verified complete — ready for Phase 19 (Dead Stock Scorecard)
 
 ## Current Position
 
-Phase: 18 (complete)
+Phase: 18 (verified complete — UAT 10/10)
 Plan: 18-03 (complete)
-Status: Phase 18 complete — Ethical Exchange Export (EE-01..EE-09) delivered
-Last activity: 2026-05-30 — 18-03 shipped; EE PDF landscape + grouped + SKU/suggested-price columns + discount selector
+Status: Phase 18 verified complete — Ethical Exchange Export (EE-01..EE-09) delivered
+Last activity: 2026-06-01 — Phase 18 UAT 10/10; fixed EE PDF row-clipping on store-group overflow
 
 Progress: [██████████] 100%
 
@@ -38,7 +38,7 @@ Progress: [██████████] 100%
 |-------|------|--------------|--------|
 | 16 | Department + Ranged Column Parsing | TABLE-01, TABLE-02 | Complete |
 | 17 | Table Filters + Responsive Layout | TABLE-03..07 | Complete |
-| 18 | Ethical Exchange Export | EE-01..09 | Complete 2026-05-30 |
+| 18 | Ethical Exchange Export | EE-01..09 | Complete 2026-06-01 (UAT 10/10) |
 | 19 | Dead Stock Scorecard | SCORE-01..04 | Not started |
 
 ## Performance Metrics

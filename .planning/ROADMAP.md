@@ -41,7 +41,7 @@
 
 - [ ] **Phase 16: Department + Ranged Column Parsing** — Parse department and ranged columns from FRED upload; expose in match results
 - [x] **Phase 17: Table Filters + Responsive Layout** — Four-way filter controls (ranged, department, store, min value) and tablet-responsive table (completed 2026-05-14)
-- [ ] **Phase 18: Ethical Exchange Export** — Pro-gated unmatched-stock PDF listing with free-tier upgrade teaser
+- [x] **Phase 18: Ethical Exchange Export** — Pro-gated unmatched-stock PDF listing with free-tier upgrade teaser (completed 2026-06-01, UAT 10/10)
 - [ ] **Phase 19: Dead Stock Scorecard** — Top-5 items, top-5 departments, all-time trend, and month-over-month comparison panel
 
 ## Phase Details
@@ -122,5 +122,5 @@ Plans:
 | 15. 3-Tier Billing | v1.1 | 2/2 | Complete | 2026-04-26 |
 | 16. Department + Ranged Column Parsing | v1.2 | 0/2 | In progress | - |
 | 17. Table Filters + Responsive Layout | v1.2 | 2/2 | Complete   | 2026-05-14 |
-| 18. Ethical Exchange Export | v1.2 | 1/2 | In Progress|  |
+| 18. Ethical Exchange Export | v1.2 | 3/3 | Complete   | 2026-06-01 |
 | 19. Dead Stock Scorecard | v1.2 | 0/? | Not started | - |
