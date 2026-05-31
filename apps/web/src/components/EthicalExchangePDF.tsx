@@ -176,10 +176,13 @@ export function EthicalExchangePDF({ items, orgName, discount }: EthicalExchange
         </View>
 
         {/* Grouped data rows (EE-05, EE-06, EE-07) */}
+        {/* No wrap={false} on the group: a store with more rows than fit on one page
+            must be allowed to flow across pages, else react-pdf clips the overflow
+            (heading visible, rows hidden). Heading band stays unsplit + won't orphan. */}
         {groups.map(([store, storeItems]) => (
-          <View key={store} wrap={false}>
-            {/* Store sub-heading band */}
-            <View style={styles.storeHeadingRow}>
+          <View key={store}>
+            {/* Store sub-heading band — keep intact, and don't strand at page bottom */}
+            <View style={styles.storeHeadingRow} wrap={false} minPresenceAhead={40}>
               <Text style={styles.storeHeadingText}>
                 {store} — {storeItems.length} item{storeItems.length !== 1 ? 's' : ''}
               </Text>
@@ -189,6 +192,7 @@ export function EthicalExchangePDF({ items, orgName, discount }: EthicalExchange
               <View
                 key={`${item.sku}-${item.sourceStore}`}
                 style={index % 2 === 0 ? styles.tableRow : styles.tableRowAlt}
+                wrap={false}
               >
                 {COLUMNS.map(col => (
                   <Text
