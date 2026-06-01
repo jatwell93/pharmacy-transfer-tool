@@ -12,7 +12,7 @@
 ### Locked Decisions
 
 - **D-01:** New NEON table `dead_stock_snapshots`: `org_id TEXT`, `store_id UUID FK→stores`, `snapshot_date TIMESTAMPTZ DEFAULT now()`, `total_value DOUBLE PRECISION NOT NULL`, `total_units DOUBLE PRECISION NOT NULL`. One row per store per dead-stock upload.
-- **D-02:** Snapshot written inside the dead-stock branch of `upload.ts` — compute totals from incoming `rows` BEFORE the `DELETE FROM dead_stock`. `total_value = Σ(cost_ex × soh)` where `cost_ex` is non-null; `total_units = Σ(soh)`.
+- **D-02:** Snapshot written inside the dead-stock branch of `upload.ts` — compute totals from incoming `rows`. D-02 permits writing the snapshot BEFORE the `DELETE FROM dead_stock` **or immediately after the new insert**, provided it captures the *incoming* upload's position (not the soon-to-be-deleted prior rows). **This phase takes the "immediately after the new insert" option** (see Plan 19-02): the `INSERT INTO dead_stock_snapshots` is issued AFTER the successful `DELETE` + `INSERT INTO dead_stock`, with totals still computed from the in-memory incoming `rows`. This prevents false trend/MoM history on a failed upload (per REVIEWS.md HIGH finding). `total_value = Σ(cost_ex × soh)` where `cost_ex` is non-null; `total_units = Σ(soh)`.
 - **D-03:** Snapshots written on dead-stock uploads only (never ROU).
 - **D-04:** Schema: add DDL to `schema.sql`; add `-- MIGRATION REQUIRED (Phase 19)` comment block in `upload.ts` header. Run as `neondb_owner` via NEON SQL editor before deploy. RLS policy MUST match `org_id = current_setting('request.jwt.claims', true)::json->>'org_id'`.
 - **D-05:** Trend chart: one point per calendar month = sum across stores of each store's LATEST snapshot that month.
@@ -64,7 +64,7 @@
 
 Phase 19 adds a Dead Stock Scorecard panel to `Dashboard.tsx`. The panel has four components: top-5 SKU holdings by value, top-5 departments by value, a monthly trend chart, and a rolling-30-day MoM headline. The most critical new piece is the `dead_stock_snapshots` table — without it, trend and MoM data cannot exist because `upload.ts` does a full `DELETE FROM dead_stock` per store on every upload, leaving no history.
 
-The snapshot write is the riskiest integration point. It must compute `total_value` and `total_units` from the parsed `rows` array BEFORE the delete, injected into the existing dead-stock branch of `upload.ts` at line 180 (between the parse try/catch and the `DELETE FROM dead_stock` call). The rest of the backend is a new `GET /api/scorecard` Hono route that mirrors `dead-stock-summary.ts` patterns.
+The snapshot write is the riskiest integration point. It computes `total_value` and `total_units` from the parsed `rows` array (which is in memory the whole time), and the `INSERT INTO dead_stock_snapshots` is issued in the existing dead-stock branch of `upload.ts` AFTER the successful `DELETE FROM dead_stock` and `INSERT INTO dead_stock` (D-02's "immediately after the new insert" option). Ordering the snapshot last means a failed upload — which 500s before reaching the snapshot — records no false history. The rest of the backend is a new `GET /api/scorecard` Hono route that mirrors `dead-stock-summary.ts` patterns.
 
 The frontend is a new `useScorecard` hook (mirrors `useDeadStockSummary.ts`) plus a `DeadStockScorecard.tsx` component rendered in `Dashboard.tsx`'s populated branch below the CTA buttons. recharts `AreaChart`/`LineChart` (already a dependency at `^3.8.1`) provides the trend chart; the existing project convention of hex brand colours in SVG applies.
 
@@ -114,15 +114,18 @@ Dead-Stock Upload (POST /api/upload)
   parseDeadStockFile()           rows: DeadStockRow[]
         │                        (has: sku, soh, costEx, department)
         │
-        ├──► Compute snapshot totals from rows
+        ├──► Compute snapshot totals from rows (held in memory)
         │      total_value = Σ(costEx * soh) where costEx not NaN/null
         │      total_units = Σ(soh)
         │
-        ├──► INSERT INTO dead_stock_snapshots  ──► NEON (RLS org_id)
+        ├──► DELETE FROM dead_stock (store_id)          ──► NEON (RLS org_id)
         │
-        ├──► DELETE FROM dead_stock (store_id)
+        ├──► INSERT INTO dead_stock (rows)              ──► NEON (RLS org_id)
         │
-        └──► INSERT INTO dead_stock (rows)     ──► NEON (RLS org_id)
+        └──► INSERT INTO dead_stock_snapshots           ──► NEON (RLS org_id)
+               (issued LAST, only after the dead_stock INSERT succeeds —
+                a failed upload 500s above and records NO snapshot;
+                totals are still the incoming rows captured pre-DELETE)
 
 
 GET /api/scorecard  (new Hono route)
@@ -213,7 +216,15 @@ Evidence:
 **DELETE occurs at:** Line 180 (`tx\`DELETE FROM dead_stock WHERE org_id = ${orgId} AND store_id = ${storeId}\``)
 **INSERT occurs at:** Lines 199–210 (UNNEST pattern)
 
-**Snapshot must be written between lines 175 and 180** — after the parse try/catch succeeds and `rows` is set, but before the DELETE.
+**Snapshot ordering (D-02, "immediately after the new insert" option):** Compute `total_value`/`total_units` from the in-memory `rows` (the rows are available the whole time — the compute can sit anywhere after the parse succeeds, e.g. near the negative-cost loop ~lines 175). But the `INSERT INTO dead_stock_snapshots` itself is issued AFTER the successful `INSERT INTO dead_stock` (~lines 199–210). The effective DB call order in the dead-stock branch is:
+
+```
+1. DELETE FROM dead_stock        (line ~180)
+2. INSERT INTO dead_stock (rows) (lines ~199–210)
+3. INSERT INTO dead_stock_snapshots  (NEW — issued only after step 2 succeeds)
+```
+
+**Why after the insert, not before the DELETE:** The captured totals are identical either way (they come from the incoming `rows`, not from a DB read). Ordering the snapshot LAST means a failed `DELETE` or `INSERT INTO dead_stock` — which propagates to the outer catch and returns 500 before step 3 — records NO snapshot. A before-DELETE write would persist a snapshot even when the upload subsequently fails, producing false trend/MoM history (REVIEWS.md HIGH finding). D-02 explicitly permits this branch.
 
 **Available fields at write time:**
 - `rows[n].costEx` — number (NaN when absent/negative/non-numeric per upload.ts D-08/D-09 coercion, which runs at lines 188–193)
@@ -221,12 +232,12 @@ Evidence:
 - `orgId` — string from `c.get('orgId')`
 - `storeId` — string (UUID) resolved earlier in the handler
 
-**Important:** The `costEx` coercion in the upload handler (lines 188–193) converts negative to `null` and NaN to `null` for DB storage, but the `rows` array BEFORE that coercion still has the raw parsed values. The snapshot write should mirror the same null logic: `cost_ex` is non-null for snapshot purposes when `!Number.isNaN(r.costEx) && r.costEx >= 0`.
+**Important:** The `costEx` coercion in the upload handler (lines 188–193) converts negative to `null` and NaN to `null` for DB storage, but the `rows` array still has the raw parsed values. The snapshot write should mirror the same null logic: `cost_ex` is non-null for snapshot purposes when `!Number.isNaN(r.costEx) && r.costEx >= 0`.
 
 **Snapshot compute pattern:**
 ```typescript
 // Compute snapshot totals from incoming rows (D-02)
-// Must happen BEFORE DELETE FROM dead_stock
+// Computed from in-memory rows; the INSERT is issued AFTER the dead_stock insert (below).
 let snapshotValue = 0;
 let snapshotUnits = 0;
 for (const row of rows) {
@@ -240,7 +251,10 @@ for (const row of rows) {
   }
 }
 
-// Write snapshot (one withOrgContext call — synchronous callback returns one query)
+// ... DELETE FROM dead_stock ... then INSERT INTO dead_stock (rows) ...
+
+// Write snapshot AFTER the dead_stock INSERT succeeds (one withOrgContext call).
+// A failed upload 500s before reaching here, so no false-history snapshot is recorded.
 await withOrgContext<void>(
   dbUrl,
   orgId,
@@ -462,7 +476,7 @@ app.route('/api', scorecardRoute);
 }
 ```
 
-All numerics must be coerced with `Number(r.field)` and booleans with `Boolean(r.field)` before returning — NEON HTTP driver serializes aggregate results as strings in some cases [VERIFIED: dead-stock-summary.ts lines 50–54 uses this pattern explicitly].
+All numerics must be coerced with `Number(r.field)` and booleans with an explicit parser (`v === true || v === 'true'`, NOT `Boolean()`) before returning — NEON HTTP driver serializes aggregate results as strings in some cases [VERIFIED: dead-stock-summary.ts lines 50–54 uses Number() coercion; Boolean("false") === true so an explicit boolean parser is required].
 
 ---
 
@@ -617,11 +631,11 @@ function formatAUD(value: number): string {
 
 ## Common Pitfalls
 
-### Pitfall 1: Writing snapshot AFTER the delete
-**What goes wrong:** If the snapshot INSERT runs after `DELETE FROM dead_stock`, the rows being deleted are the old ones — the snapshot captures the outgoing position, not the incoming upload. History is then meaningless.
-**Why it happens:** Natural ordering of "delete old data, insert new data"; the snapshot feels like it belongs with the new insert.
-**How to avoid:** Snapshot write is inserted BEFORE the DELETE (lines 175–180 of upload.ts). Compute totals from the `rows` variable returned by `parseDeadStockFile`, not from a DB query.
-**Warning signs:** Snapshot `total_value` for a new upload equals the prior upload's value.
+### Pitfall 1: Snapshot ordering — capturing the wrong position or recording false history
+**What goes wrong (A):** If the snapshot totals were read from a DB query rather than the in-memory `rows`, a snapshot written after `DELETE FROM dead_stock` would capture the deleted (outgoing) position — meaningless history. **What goes wrong (B):** If the snapshot INSERT is issued BEFORE the DELETE and the subsequent `DELETE`/`INSERT INTO dead_stock` then fails, the upload 500s but the snapshot row persists — recording false trend/MoM history for a failed upload (REVIEWS.md HIGH finding).
+**Why it happens:** Either reading totals from the DB instead of memory, or ordering the snapshot first "to be safe."
+**How to avoid:** Compute `total_value`/`total_units` from the in-memory `rows` variable (always available pre-DELETE), and issue the `INSERT INTO dead_stock_snapshots` LAST — after the `DELETE` and `INSERT INTO dead_stock` succeed (D-02's "immediately after the new insert" option, taken by Plan 19-02). The captured totals are the incoming upload's position; ordering last means a failed upload records no snapshot.
+**Warning signs:** Snapshot `total_value` equals the prior upload's value (reading deleted rows), OR a snapshot exists for an upload that returned 500 (before-DELETE write).
 
 ### Pitfall 2: RLS policy missing on `dead_stock_snapshots` → silent empty results
 **What goes wrong:** If the `dead_stock_snapshots` table has `ENABLE ROW LEVEL SECURITY` but no `org_isolation` policy, `withOrgContext` queries return zero rows for `pharmiq_app` role (RLS blocks all access when no policy grants it).
@@ -762,7 +776,7 @@ All other claims in this research were verified against live codebase files.
 2. **Snapshot INSERT failure handling**
    - What we know: The existing upload.ts catch-all at line 215 returns a 500 on any DB error.
    - What's unclear: If the snapshot INSERT fails (e.g. schema not yet migrated), should the upload still succeed (snapshot failure is silent) or should it propagate?
-   - Recommendation: Let the outer try/catch handle it — a snapshot failure returns 500 along with the upload failure. The migration comment makes pre-deploy migration a prerequisite. No special partial-failure handling needed.
+   - Recommendation: Let the outer try/catch handle it — a snapshot failure returns 500 along with the upload failure. Because the snapshot is the LAST DB call (after the dead_stock INSERT), a snapshot failure means the dead_stock rows are already committed; the migration comment makes pre-deploy migration a prerequisite, so this should not occur in a correctly-migrated environment. No special partial-failure handling needed.
 
 ---
 
@@ -791,7 +805,7 @@ Step 2.6: SKIPPED — Phase 19 is a code/config-only change against an existing 
 | SCORE-02 | Top-5 departments merges org-wide; null dept → "(No department)" | unit (route mock) | same | ❌ Wave 0 |
 | SCORE-03 | Monthly trend query returns one point per month per latest snapshot | unit (route mock) | same | ❌ Wave 0 |
 | SCORE-04 | Rolling-30 MoM returns correct current/prior/hasPriorData | unit (route mock) | same | ❌ Wave 0 |
-| SCORE-04 | Snapshot write occurs BEFORE delete, computes correct totals | unit (upload mock) | `npx vitest run src/__tests__/upload.test.ts` | ✅ (file exists; new test cases needed) |
+| SCORE-04 | Snapshot write occurs AFTER the dead_stock INSERT, computes correct totals; failed upload writes no snapshot | unit (upload mock) | `npx vitest run src/__tests__/upload.test.ts` | ✅ (file exists; new test cases needed) |
 
 ### Sampling Rate
 
@@ -802,7 +816,7 @@ Step 2.6: SKIPPED — Phase 19 is a code/config-only change against an existing 
 ### Wave 0 Gaps
 
 - [ ] `apps/worker/src/__tests__/scorecard.test.ts` — covers SCORE-01..04 route behaviour via `withOrgContext` mock (follow `dead-stock-summary.test.ts` pattern exactly)
-- [ ] New test cases in `apps/worker/src/__tests__/upload.test.ts` — snapshot write tests: correct `total_value`/`total_units` computed, snapshot inserted before delete, snapshot skipped on ROU-only upload
+- [ ] New test cases in `apps/worker/src/__tests__/upload.test.ts` — snapshot write tests: correct `total_value`/`total_units` computed, snapshot inserted AFTER the dead_stock INSERT (not before DELETE), a failed dead_stock insert produces NO snapshot row, snapshot skipped on ROU-only upload
 
 ---
 
@@ -820,6 +834,7 @@ Step 2.6: SKIPPED — Phase 19 is a code/config-only change against an existing 
 |---------|--------|---------------------|
 | Cross-org snapshot leakage | Information Disclosure | RLS `org_isolation` policy on `dead_stock_snapshots` — must be applied before any data is written |
 | Snapshot forgery via `org_id` injection | Elevation of Privilege | `withOrgContext` sets `org_id` from JWT claim, never from request body — same as all existing routes |
+| False history on failed upload | Tampering (data integrity) | Snapshot INSERT issued LAST (after the dead_stock INSERT); a failed upload 500s before the snapshot, so no orphan/false-history row is recorded |
 
 ---
 
@@ -856,3 +871,5 @@ Step 2.6: SKIPPED — Phase 19 is a code/config-only change against an existing 
 
 **Research date:** 2026-06-01
 **Valid until:** 2026-07-01 (stable stack)
+</content>
+</invoke>

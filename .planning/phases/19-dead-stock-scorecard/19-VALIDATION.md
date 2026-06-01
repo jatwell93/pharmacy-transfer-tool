@@ -38,7 +38,7 @@ created: 2026-06-01
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 19-snapshot-write | upload | — | SCORE-03/04 | T-19-01 | Snapshot written via `withOrgContext`, `org_id` from JWT only | unit | `cd apps/worker && npx vitest run src/__tests__/upload.test.ts` | ✅ (add cases) | ⬜ pending |
+| 19-snapshot-write | upload | — | SCORE-03/04 | T-19-01 | Snapshot written via `withOrgContext`, `org_id` from JWT only; INSERT issued AFTER the dead_stock INSERT (failed upload writes no snapshot) | unit | `cd apps/worker && npx vitest run src/__tests__/upload.test.ts` | ✅ (add cases) | ⬜ pending |
 | 19-route-top5-sku | scorecard | — | SCORE-01 | T-19-02 | RLS `org_isolation` scopes rows to JWT org | unit | `cd apps/worker && npx vitest run src/__tests__/scorecard.test.ts` | ❌ W0 | ⬜ pending |
 | 19-route-top5-dept | scorecard | — | SCORE-02 | T-19-02 | Null dept → "(No department)"; org-wide merge | unit | same | ❌ W0 | ⬜ pending |
 | 19-route-trend | scorecard | — | SCORE-03 | T-19-02 | One point/month from latest snapshot per store | unit | same | ❌ W0 | ⬜ pending |
@@ -51,7 +51,7 @@ created: 2026-06-01
 ## Wave 0 Requirements
 
 - [ ] `apps/worker/src/__tests__/scorecard.test.ts` — covers SCORE-01..04 route behaviour via `withOrgContext` mock (follow `dead-stock-summary.test.ts` pattern exactly)
-- [ ] New test cases in `apps/worker/src/__tests__/upload.test.ts` — snapshot write tests: correct `total_value`/`total_units` computed from incoming rows, snapshot inserted BEFORE delete, snapshot skipped on ROU-only upload
+- [ ] New test cases in `apps/worker/src/__tests__/upload.test.ts` — snapshot write tests: correct `total_value`/`total_units` computed from incoming rows; snapshot inserted AFTER the dead_stock INSERT (not before DELETE); a failed dead_stock insert produces NO snapshot row; snapshot skipped on ROU-only upload. (This reflects D-02's "immediately after the new insert" option, chosen to prevent false trend/MoM history on a failed upload — per REVIEWS.md HIGH finding. Plan 19-02 takes this branch.)
 
 ---
 
@@ -75,3 +75,4 @@ created: 2026-06-01
 - [ ] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending
+</content>
