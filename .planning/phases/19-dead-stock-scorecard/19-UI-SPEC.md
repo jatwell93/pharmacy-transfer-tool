@@ -1,10 +1,11 @@
 ---
 phase: 19
 slug: dead-stock-scorecard
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-06-01
+reviewed_at: 2026-06-01
 ---
 
 # Phase 19 — UI Design Contract
@@ -59,11 +60,11 @@ Source: Dashboard.tsx, CostReport.tsx, AppShell.tsx — all verified.
 | Display (MoM value, large numbers) | 24px (text-2xl) | 600 (font-semibold) | 1.2 | Space Grotesk | `--color-text-primary` or semantic colour |
 | Heading (section labels, card headings) | 20px (text-xl) — reserved for "Dead Stock Scorecard" panel heading | 600 (font-semibold) | 1.2 | Space Grotesk | `--color-text-primary` |
 | Body | 15px | 400 (font-normal) | 1.5 | Inter | `--color-text-secondary` |
-| Label / caption | 13px | 400 normal / 500 medium for emphasis | 1.4 | Inter | `--color-text-secondary` or `--color-text-muted` |
-| Micro | 12px | 400 | 1.4 | Inter | `--color-text-muted` |
-| Chart tick | 12px | 400 | — | Inter (via SVG `tick` prop) | `var(--color-text-secondary)` (CSS vars ARE safe on SVG text) |
+| Label / caption / chart tick | 13px | 400 regular / 600 semibold for emphasis | 1.4 | Inter | `--color-text-secondary` or `--color-text-muted` |
 
 Only two weights are used: **400 (regular)** and **600 (semibold)**. No other weights.
+
+Note: 13px covers all sub-body display contexts — captions, ranked-list labels, chart axis tick labels, and collecting-state messages. No separate 12px size is used anywhere in this phase.
 
 ---
 
@@ -156,7 +157,7 @@ The outer `<AppShell>` main content area (`p-8`, `flex-1`) is unchanged.
 ### MoM Headline Card
 
 - Container: `rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-gray)] p-6 mb-6`
-- Section label above card: `text-[13px] font-medium text-[var(--color-text-secondary)] mb-3 uppercase tracking-[0.04em]` — "Dead Stock Scorecard"
+- Section label above card: `text-[13px] font-semibold text-[var(--color-text-secondary)] mb-3 uppercase tracking-[0.04em]` — "Dead Stock Scorecard"
 - Large value: `text-2xl font-semibold` using Space Grotesk, colour from semantic rule above
 - Arrow + delta: `text-[15px] font-semibold` with semantic colour; `text-[13px] text-[var(--color-text-secondary)]` for % label
 - Collecting state text: `text-[13px] text-[var(--color-text-muted)]` — "No prior period to compare yet — check back as you upload"
@@ -172,12 +173,12 @@ Two-column flex row below the MoM card:
 ```
 
 Each list:
-- Heading: `text-[13px] font-medium text-[var(--color-text-secondary)] mb-3 uppercase tracking-[0.04em]`
+- Heading: `text-[13px] font-semibold text-[var(--color-text-secondary)] mb-3 uppercase tracking-[0.04em]`
 - List container: `<ol>` with `space-y-2`
 - Each item: `flex items-start justify-between gap-2 py-2 border-b border-[var(--color-border-light)] last:border-0`
-- Rank number: `text-[12px] font-semibold text-[var(--color-text-muted)] w-5 flex-shrink-0`
+- Rank number: `text-[13px] font-semibold text-[var(--color-text-muted)] w-5 flex-shrink-0`
 - SKU / department name: `text-[13px] text-[var(--color-text-primary)] leading-snug flex-1`
-  - Sub-line for store name (SKU list only): `text-[12px] text-[var(--color-text-muted)]`
+  - Sub-line for store name (SKU list only): `text-[13px] text-[var(--color-text-muted)]`
 - Value: `text-[13px] font-semibold text-[var(--color-text-primary)] flex-shrink-0` (right-aligned)
 - Empty state for ranked lists: not possible — lists render only when dead stock data exists (D-07 guard)
 
@@ -195,8 +196,8 @@ Full-width below ranked lists. Component: `recharts` AreaChart inside `Responsiv
 <ResponsiveContainer width="100%" height={200}>
   <AreaChart data={trendData}>
     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-light)" />
-    <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} ... />
-    <YAxis tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} ... />
+    <XAxis dataKey="month" tick={{ fontSize: 13, fill: 'var(--color-text-secondary)' }} ... />
+    <YAxis tick={{ fontSize: 13, fill: 'var(--color-text-secondary)' }} ... />
     <Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border-light)', borderRadius: '8px', fontSize: '13px' }} ... />
     <Area type="monotone" dataKey="totalValue" stroke="#0F766E" fill="#0F766E" fillOpacity={0.15} isAnimationActive={false} />
   </AreaChart>
@@ -309,7 +310,7 @@ No third-party registries. No registry vetting gate required.
 | Trend chart type (AreaChart) | RESEARCH.md "Claude's Discretion" + recharts AreaChart pattern |
 | Hex brand colours | RESEARCH.md design tokens table, DeadStockChart.tsx CHART_COLOURS |
 | CSS custom property token names | index.css (all tokens verified) |
-| Typography sizes (13px labels, 15px body, 24px display) | Dashboard.tsx + CostReport.tsx — exact px values preserved |
+| Typography sizes (13px labels/captions/ticks, 15px body, 20px heading, 24px display) | Dashboard.tsx + CostReport.tsx — exact px values preserved; 12px consolidated into 13px per checker revision |
 | Font stack (Inter body, Space Grotesk headings) | index.css lines 43-50 |
 | formatAUD implementation | CostReport.tsx lines 14-18 |
 | Icon library (lucide-react) | Dashboard.tsx imports |
