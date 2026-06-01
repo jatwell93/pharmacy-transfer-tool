@@ -40,7 +40,7 @@
 **Milestone Goal:** Give pharmacy managers richer visibility into their dead stock position and a path to recover value externally.
 
 - [ ] **Phase 16: Department + Ranged Column Parsing** — Parse department and ranged columns from FRED upload; expose in match results
-- [x] **Phase 17: Table Filters + Responsive Layout** — Four-way filter controls (ranged, department, store, min value) and tablet-responsive table (completed 2026-05-14)
+- [x] **Phase 17: Table Filters + Responsive Layout** — Four-way filter controls (ranged, department, store, min value) and tablet-responsive table (completed 2026-05-14)
 - [x] **Phase 18: Ethical Exchange Export** — Pro-gated unmatched-stock PDF listing with free-tier upgrade teaser (completed 2026-06-01, UAT 10/10)
 - [ ] **Phase 19: Dead Stock Scorecard** — Top-5 items, top-5 departments, all-time trend, and month-over-month comparison panel
 
@@ -98,7 +98,13 @@ Plans:
   2. User can see the top 5 departments ranked by total dead stock value across the org
   3. User can see an all-time trend chart showing total dead stock value across all uploads (derived from dead_stock rows with uploaded_at timestamps, no new table)
   4. User can see a month-over-month indicator showing whether total dead stock value increased or decreased compared to the previous calendar month
-**Plans**: TBD
+**Plans**: 5 plans
+Plans:
+- [ ] 19-01-PLAN.md — Schema: dead_stock_snapshots DDL + RLS policy + manual NEON migration (SCORE-03, SCORE-04)
+- [ ] 19-02-PLAN.md — Snapshot write in upload.ts before DELETE + upload.test.ts cases (SCORE-03, SCORE-04)
+- [ ] 19-03-PLAN.md — GET /api/scorecard route (5 queries) + registration + scorecard.test.ts (SCORE-01..04)
+- [ ] 19-04-PLAN.md — useScorecard hook + DeadStockScorecard component + Dashboard wiring (SCORE-01..04)
+- [ ] 19-05-PLAN.md — D-17 docs rewording: SCORE-04 calendar-month → rolling-30 in REQUIREMENTS + ROADMAP (SCORE-04)
 **UI hint**: yes
 
 ## Progress
@@ -123,4 +129,4 @@ Plans:
 | 16. Department + Ranged Column Parsing | v1.2 | 0/2 | In progress | - |
 | 17. Table Filters + Responsive Layout | v1.2 | 2/2 | Complete   | 2026-05-14 |
 | 18. Ethical Exchange Export | v1.2 | 3/3 | Complete   | 2026-06-01 |
-| 19. Dead Stock Scorecard | v1.2 | 0/? | Not started | - |
+| 19. Dead Stock Scorecard | v1.2 | 0/5 | Not started | - |
