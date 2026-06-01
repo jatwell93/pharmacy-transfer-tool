@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: Phase 18 verified complete — Ethical Exchange Export (EE-01..EE-09), UAT 10/10
-stopped_at: Phase 18 UAT passed (10/10)
-last_updated: "2026-06-01T00:00:00Z"
-last_activity: 2026-06-01 — Phase 18 UAT complete (10/10); fixed EE PDF row-clipping on store-group overflow (wrap={false})
+status: verifying
+stopped_at: Phase 19 context gathered
+last_updated: "2026-06-01T11:38:18.218Z"
+last_activity: 2026-06-01 — Phase 18 UAT 10/10; fixed EE PDF row-clipping on store-group overflow
 progress:
   total_phases: 4
-  completed_phases: 4
+  completed_phases: 3
   total_plans: 7
   completed_plans: 7
   percent: 100
@@ -158,6 +158,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-05-16T03:47:15Z
-Stopped at: Completed 18-02-PLAN.md
-Resume file: None
+Last session: 2026-06-01T11:38:18.171Z
+Stopped at: Phase 19 context gathered
+Resume file: .planning/phases/19-dead-stock-scorecard/19-CONTEXT.md
