@@ -4,7 +4,7 @@ milestone: v1.2
 milestone_name: Insights & Listings
 status: executing
 stopped_at: Phase 19 UI-SPEC approved
-last_updated: "2026-06-01T13:42:20.584Z"
+last_updated: "2026-06-01T23:46:36.433Z"
 last_activity: 2026-06-01 -- Phase 19 planning complete
 progress:
   total_phases: 4

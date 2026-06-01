@@ -108,7 +108,7 @@ The panel renders on the **home Dashboard** below the existing CTAs, only when t
 - CSS-variable design system (`--color-teal`, `--color-text-secondary`, `--color-surface`, `--color-border-light`) for the panel; **hex literals** for SVG `fill` in charts.
 
 ### Integration Points
-- Snapshot write hooks into the existing per-store loop in `upload.ts` — it must compute totals from the parsed `rows` (same `cost_ex`/`soh`/null rules as the insert) and write BEFORE the delete wipes context, so history accrues from this phase forward.
+- Snapshot write hooks into the existing per-store loop in `upload.ts` — it must compute totals from the parsed `rows` (same `cost_ex`/`soh`/null rules as the insert, computed in-memory) and write the snapshot INSERT AFTER the successful `dead_stock` INSERT (D-02 "immediately after the new insert" option — issued last so a failed upload records no false history), so history accrues from this phase forward.
 - New `GET /api/scorecard` route registered in `index.ts` alongside `summaryRoute`; consumed by a new `useScorecard` hook rendered in `Dashboard.tsx`.
 
 </code_context>

@@ -766,17 +766,17 @@ All other claims in this research were verified against live codebase files.
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Phase 16 ROADMAP checkbox discrepancy**
    - What we know: Code and migration are fully delivered (verified in schema.sql, parser.ts, upload.ts, STATE.md).
    - What's unclear: The ROADMAP.md Phase 16 checkbox remains unchecked (`- [ ]`).
-   - Recommendation: D-17's task scope should include marking Phase 16 complete in ROADMAP.md as a housekeeping step, or note it as a separate quick task.
+   - RESOLVED: D-17's task scope should include marking Phase 16 complete in ROADMAP.md as a housekeeping step, or note it as a separate quick task.
 
 2. **Snapshot INSERT failure handling**
    - What we know: The existing upload.ts catch-all at line 215 returns a 500 on any DB error.
    - What's unclear: If the snapshot INSERT fails (e.g. schema not yet migrated), should the upload still succeed (snapshot failure is silent) or should it propagate?
-   - Recommendation: Let the outer try/catch handle it — a snapshot failure returns 500 along with the upload failure. Because the snapshot is the LAST DB call (after the dead_stock INSERT), a snapshot failure means the dead_stock rows are already committed; the migration comment makes pre-deploy migration a prerequisite, so this should not occur in a correctly-migrated environment. No special partial-failure handling needed.
+   - RESOLVED: Let the outer try/catch handle it — a snapshot failure returns 500 along with the upload failure. Because the snapshot is the LAST DB call (after the dead_stock INSERT), a snapshot failure means the dead_stock rows are already committed; the migration comment makes pre-deploy migration a prerequisite, so this should not occur in a correctly-migrated environment. No special partial-failure handling needed.
 
 ---
 
