@@ -100,11 +100,16 @@ Plans:
   4. User can see a month-over-month indicator showing whether total dead stock value increased or decreased compared to the previous calendar month
 **Plans**: 5 plans
 Plans:
+**Wave 1**
 - [ ] 19-01-PLAN.md — Schema: dead_stock_snapshots DDL + RLS policy + manual NEON migration (SCORE-03, SCORE-04)
+- [ ] 19-05-PLAN.md — D-17 docs rewording: SCORE-04 calendar-month → rolling-30 in REQUIREMENTS + ROADMAP (SCORE-04)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 19-02-PLAN.md — Snapshot write in upload.ts before DELETE + upload.test.ts cases (SCORE-03, SCORE-04)
 - [ ] 19-03-PLAN.md — GET /api/scorecard route (5 queries) + registration + scorecard.test.ts (SCORE-01..04)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 19-04-PLAN.md — useScorecard hook + DeadStockScorecard component + Dashboard wiring (SCORE-01..04)
-- [ ] 19-05-PLAN.md — D-17 docs rewording: SCORE-04 calendar-month → rolling-30 in REQUIREMENTS + ROADMAP (SCORE-04)
 **UI hint**: yes
 
 ## Progress

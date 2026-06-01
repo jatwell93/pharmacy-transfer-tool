@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: verifying
-stopped_at: Phase 19 context gathered
-last_updated: "2026-06-01T11:38:18.218Z"
-last_activity: 2026-06-01 — Phase 18 UAT 10/10; fixed EE PDF row-clipping on store-group overflow
+status: executing
+stopped_at: Phase 19 UI-SPEC approved
+last_updated: "2026-06-01T13:42:20.584Z"
+last_activity: 2026-06-01 -- Phase 19 planning complete
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 7
+  total_plans: 12
   completed_plans: 7
-  percent: 100
+  percent: 58
 ---
 
 # Project State
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 Phase: 18 (verified complete — UAT 10/10)
 Plan: 18-03 (complete)
-Status: Phase 18 verified complete — Ethical Exchange Export (EE-01..EE-09) delivered
-Last activity: 2026-06-01 — Phase 18 UAT 10/10; fixed EE PDF row-clipping on store-group overflow
+Status: Ready to execute
+Last activity: 2026-06-01 -- Phase 19 planning complete
 
 Progress: [██████████] 100%
 
@@ -158,6 +158,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-06-01T11:38:18.171Z
-Stopped at: Phase 19 context gathered
-Resume file: .planning/phases/19-dead-stock-scorecard/19-CONTEXT.md
+Last session: 2026-06-01T12:02:34.382Z
+Stopped at: Phase 19 UI-SPEC approved
+Resume file: .planning/phases/19-dead-stock-scorecard/19-UI-SPEC.md
