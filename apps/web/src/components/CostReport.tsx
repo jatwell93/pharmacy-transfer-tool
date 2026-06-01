@@ -9,6 +9,8 @@ interface CostReportProps {
   hasRun: boolean;              // from useMatchRun — gates recoverable KPI display
 }
 
+const ALL = 'All';
+
 function formatAUD(value: number): string {
   return value.toLocaleString('en-AU', {
     style: 'currency',
@@ -18,18 +20,34 @@ function formatAUD(value: number): string {
   });
 }
 
+// SOH is entered manually per store. Each store persists under its own key so
+// switching stores in the toggle restores the right value (D-13 extended per-store).
+function sohKey(orgId: string, store: string): string {
+  return `pharmiq_soh_${orgId}_${store}`;
+}
+
 export function CostReport({ stores, results, hasRun }: CostReportProps) {
   const { organization } = useOrganization();
-  const storageKey = organization?.id ? `pharmiq_soh_${organization.id}` : null;
+  const orgId = organization?.id ?? null;
 
-  const [sohInput, setSohInput] = useState('');
+  // Per-store SOH inputs (store name → raw input string). 'All' is derived, not stored.
+  const [sohInputs, setSohInputs] = useState<Record<string, string>>({});
+  const [selectedStore, setSelectedStore] = useState<string>(ALL);
 
-  // D-13: restore persisted SOH value for this org on mount
+  const costStoreNames = stores.filter(s => s.hasCostData).map(s => s.name);
+  const costKey = costStoreNames.join('|');
+
+  // Restore persisted per-store SOH for this org whenever the org or store set changes.
   useEffect(() => {
-    if (!storageKey) return;
-    const saved = localStorage.getItem(storageKey);
-    if (saved) setSohInput(saved);
-  }, [storageKey]);
+    if (!orgId) return;
+    const next: Record<string, string> = {};
+    const names = costKey ? costKey.split('|') : [];
+    for (const name of [ALL, ...names]) {
+      const saved = localStorage.getItem(sohKey(orgId, name));
+      if (saved) next[name] = saved;
+    }
+    setSohInputs(next);
+  }, [orgId, costKey]);
 
   // --- D-14: no upload yet (all stores have zero units) ---
   if (stores.every(s => s.totalUnits === 0)) {
@@ -42,17 +60,12 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
 
   // --- Derived values ---
   const hasCostData = stores.some(s => s.hasCostData);
-  const costStoreCount = stores.filter(s => s.hasCostData).length;
+  const costStores = stores.filter(s => s.hasCostData);
+  const costStoreCount = costStores.length;
   const totalStoreCount = stores.length;
   const hasPartialCoverage = costStoreCount > 0 && costStoreCount < totalStoreCount;
 
-  const totalDeadStockValue = stores.reduce((sum, s) => sum + s.totalValue, 0);
-
-  // SOH percentage — only computed when input is a valid positive number (D-07: guard against Infinity/NaN)
-  const sohValue = parseFloat(sohInput);
-  const sohValid = isFinite(sohValue) && sohValue > 0;
-  const pct = sohValid ? Math.min(100, (totalDeadStockValue / sohValue) * 100) : null;
-  const barColor = pct === null ? '#0F766E' : pct > 25 ? '#DC2626' : pct >= 10 ? '#D97706' : '#0F766E';
+  const totalDeadStockValue = costStores.reduce((sum, s) => sum + s.totalValue, 0);
 
   // Recoverable value — sum(qtyToTransfer * cost) for results where cost > 0 (D-09)
   const recoverableValue = results
@@ -70,6 +83,40 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
       </p>
     );
   }
+
+  // Only offer the All-vs-store toggle when there's more than one store to compare.
+  const showToggle = costStores.length >= 2;
+  // With a single store there's no meaningful "All"; pin selection to that store.
+  const effectiveStore = showToggle
+    ? (selectedStore === ALL || costStoreNames.includes(selectedStore) ? selectedStore : ALL)
+    : costStores[0].name;
+  const isAll = effectiveStore === ALL;
+
+  function parseSoh(raw: string | undefined): number | null {
+    const v = parseFloat(raw ?? '');
+    return isFinite(v) && v > 0 ? v : null;
+  }
+
+  function setSoh(store: string, raw: string) {
+    setSohInputs(prev => ({ ...prev, [store]: raw }));
+    if (orgId) localStorage.setItem(sohKey(orgId, store), raw);
+  }
+
+  // --- Selection-aware dead-stock value, SOH denominator, and percentage ---
+  // D-07: guard against Infinity/NaN; cap at 100%.
+  // 'All' uses the network-wide dead stock total against a single combined SOH
+  // figure (entered under the ALL key); a store uses its own value and SOH.
+  const deadStockForSelection = isAll
+    ? totalDeadStockValue
+    : (costStores.find(s => s.name === effectiveStore)?.totalValue ?? 0);
+  const sohForSelection = parseSoh(sohInputs[effectiveStore]);
+
+  const pct = sohForSelection ? Math.min(100, (deadStockForSelection / sohForSelection) * 100) : null;
+  const barColor = pct === null ? '#0F766E' : pct > 25 ? '#DC2626' : pct >= 10 ? '#D97706' : '#0F766E';
+
+  const pctLabel = isAll
+    ? 'Dead stock as % of total SOH (all stores)'
+    : `${effectiveStore} dead stock as % of its SOH`;
 
   return (
     <div>
@@ -99,7 +146,6 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
 
       {/* Per-store dead stock dollar cards — horizontal row (D-03, D-04) */}
       {(() => {
-        const costStores = stores.filter(s => s.hasCostData);
         const n = costStores.length;
         const labelSize = n <= 2 ? '15px' : n <= 4 ? '13px' : '12px';
         const valueSize = n <= 1 ? '3rem' : n <= 2 ? '2.25rem' : n <= 4 ? '1.75rem' : '1.5rem';
@@ -127,40 +173,71 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
         );
       })()}
 
-      {/* SOH input — below store cards, above percentage (D-05) */}
+      {/* Store selector toggle — choose which store's SOH ratio to view (dynamic) */}
+      {showToggle && (
+        <div className="mb-4 flex items-center gap-3 flex-wrap" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+          <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
+            Show SOH % for:
+          </span>
+          <div className="inline-flex rounded-md border border-[var(--color-border-light)] overflow-hidden flex-wrap">
+            {[ALL, ...costStoreNames].map(name => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => setSelectedStore(name)}
+                aria-pressed={effectiveStore === name}
+                className={`text-[13px] font-medium px-3 min-h-[32px] border-r border-[var(--color-border-light)] last:border-r-0 transition-colors ${
+                  effectiveStore === name
+                    ? 'bg-[#0F766E] text-white'
+                    : 'bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-gray)]'
+                }`}
+              >
+                {name === ALL ? 'All stores' : name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SOH input — combined when 'All', otherwise the selected store's own SOH */}
       <div className="mb-4" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
         <label
           htmlFor="soh-input"
           className="block text-[13px] font-medium text-[var(--color-text-secondary)] mb-1"
         >
-          Total SOH value ($)
+          {isAll
+            ? `Combined total SOH value ($)${showToggle ? ' — all stores' : ''}`
+            : `Total SOH value ($)${showToggle ? ` — ${effectiveStore}` : ''}`}
         </label>
         <input
           id="soh-input"
           type="number"
           min={0}
           step={0.01}
-          value={sohInput}
-          onChange={e => {
-            setSohInput(e.target.value);
-            if (storageKey) localStorage.setItem(storageKey, e.target.value);
-          }}
+          value={sohInputs[effectiveStore] ?? ''}
+          onChange={e => setSoh(effectiveStore, e.target.value)}
           placeholder="e.g. 500000"
           className="w-48 rounded-md border border-[var(--color-border-light)] px-3 py-1.5 text-[13px] text-[var(--color-text-primary)] bg-[var(--color-surface)] focus:outline-none focus:ring-1 focus:ring-[var(--color-teal)]"
-          aria-label="Enter total stock on hand dollar value"
+          aria-label={
+            isAll
+              ? 'Enter combined total stock on hand dollar value for all stores'
+              : `Enter total stock on hand dollar value for ${effectiveStore}`
+          }
         />
       </div>
 
       {/* Percentage bar or placeholder (D-06, D-07) */}
       {pct === null ? (
         <p className="text-[13px] text-[var(--color-text-muted)]">
-          Enter total SOH value above to see dead stock percentage.
+          {isAll
+            ? 'Enter the combined total SOH value above to see the all-stores dead stock percentage.'
+            : 'Enter total SOH value above to see dead stock percentage.'}
         </p>
       ) : (
         <div>
           <div className="flex items-baseline justify-between mb-1">
             <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
-              Dead stock as % of total SOH
+              {pctLabel}
             </span>
             <span
               className="text-base font-semibold"
