@@ -96,8 +96,8 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. User can see the top 5 dead stock SKUs ranked by total value across the org
   2. User can see the top 5 departments ranked by total dead stock value across the org
-  3. User can see an all-time trend chart showing total dead stock value across all uploads (derived from dead_stock rows with uploaded_at timestamps, no new table)
-  4. User can see a month-over-month indicator showing whether total dead stock value increased or decreased compared to the previous calendar month
+  3. User can see an all-time trend chart showing total dead stock value across all uploads (derived from a dead_stock_snapshots history table — D-01 supersedes "no new table")
+  4. User can see a rolling 30-day vs prior 30-day indicator showing whether total dead stock value increased or decreased (D-12)
 **Plans**: 5 plans
 Plans:
 **Wave 1**
