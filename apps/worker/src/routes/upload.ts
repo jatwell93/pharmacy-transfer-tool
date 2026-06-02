@@ -12,6 +12,33 @@
 //
 // MIGRATION REQUIRED (Phase 16): ALTER TABLE dead_stock ADD COLUMN IF NOT EXISTS department TEXT;
 // Run via NEON SQL editor as neondb_owner before deploying. Do NOT use DATABASE_URL (pharmiq_app has no DDL rights).
+//
+// MIGRATION REQUIRED (Phase 19): Run via NEON SQL editor as neondb_owner before deploying.
+// Do NOT use DATABASE_URL (pharmiq_app has no DDL rights). Safe to re-run — every
+// statement is idempotent (IF NOT EXISTS / DO $$ guard on the policy).
+//
+// CREATE TABLE IF NOT EXISTS dead_stock_snapshots (
+//   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+//   org_id        TEXT NOT NULL,
+//   store_id      UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+//   snapshot_date TIMESTAMPTZ NOT NULL DEFAULT now(),
+//   total_value   DOUBLE PRECISION NOT NULL,
+//   total_units   DOUBLE PRECISION NOT NULL
+// );
+// CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_org   ON dead_stock_snapshots(org_id);
+// CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_store ON dead_stock_snapshots(store_id);
+// CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_date  ON dead_stock_snapshots(snapshot_date);
+// ALTER TABLE dead_stock_snapshots ENABLE ROW LEVEL SECURITY;
+// ALTER TABLE dead_stock_snapshots FORCE ROW LEVEL SECURITY;
+// DO $$ BEGIN
+//   IF NOT EXISTS (
+//     SELECT FROM pg_policies WHERE policyname = 'org_isolation' AND tablename = 'dead_stock_snapshots'
+//   ) THEN
+//     CREATE POLICY org_isolation ON dead_stock_snapshots
+//       FOR ALL USING (org_id = (current_setting('request.jwt.claims', true)::json->>'org_id'));
+//   END IF;
+// END $$;
+// GRANT SELECT, INSERT, UPDATE, DELETE ON dead_stock_snapshots TO pharmiq_app;
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
