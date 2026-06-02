@@ -4,8 +4,8 @@ milestone: v1.2
 milestone_name: Insights & Listings
 status: executing
 stopped_at: Phase 19 UI-SPEC approved
-last_updated: "2026-06-01T23:46:36.433Z"
-last_activity: 2026-06-01 -- Phase 19 planning complete
+last_updated: "2026-06-02T05:56:00.347Z"
+last_activity: 2026-06-02 -- Phase 19 execution started
 progress:
   total_phases: 4
   completed_phases: 3
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-13)
 
 **Core value:** A pharmacy manager uploads all store reports and instantly sees exactly which stores should exchange dead stock — with a months-cover cap so receiving stores never become overstocked.
-**Current focus:** Phase 18 verified complete — ready for Phase 19 (Dead Stock Scorecard)
+**Current focus:** Phase 19 — dead-stock-scorecard
 
 ## Current Position
 
-Phase: 18 (verified complete — UAT 10/10)
-Plan: 18-03 (complete)
-Status: Ready to execute
-Last activity: 2026-06-01 -- Phase 19 planning complete
+Phase: 19 (dead-stock-scorecard) — EXECUTING
+Plan: 1 of 5
+Status: Executing Phase 19
+Last activity: 2026-06-02 -- Phase 19 execution started
 
 Progress: [██████████] 100%
 
