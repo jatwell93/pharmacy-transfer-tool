@@ -1,6 +1,7 @@
 import { Upload, GitCompare, ArrowRight } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useStores } from '../hooks/useStores';
+import { DeadStockScorecard } from '../components/DeadStockScorecard';
 
 export default function Dashboard() {
   const { stores, loading } = useStores();
@@ -10,14 +11,14 @@ export default function Dashboard() {
 
   return (
     <AppShell>
-      <div className="max-w-xl">
+      <div>
         {loading ? (
-          <div className="flex items-center gap-2 text-[var(--color-text-muted)] text-[13px]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+          <div className="max-w-xl flex items-center gap-2 text-[var(--color-text-muted)] text-[13px]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
             <span>Loading...</span>
           </div>
         ) : !hasStores ? (
           /* Empty state */
-          <>
+          <div className="max-w-xl">
             <h1
               className="text-2xl font-semibold text-[var(--color-text-primary)] tracking-[-0.01em] mb-3"
               style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
@@ -39,10 +40,11 @@ export default function Dashboard() {
               Upload Store Reports
               <ArrowRight size={16} aria-hidden="true" />
             </a>
-          </>
+          </div>
         ) : (
           /* Populated state */
           <>
+            <div className="max-w-xl mb-8">
             <h1
               className="text-2xl font-semibold text-[var(--color-text-primary)] tracking-[-0.01em] mb-3"
               style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
@@ -75,6 +77,10 @@ export default function Dashboard() {
                 <Upload size={14} aria-hidden="true" />
                 Manage stores
               </a>
+            </div>
+            </div>
+            <div className="max-w-4xl">
+              <DeadStockScorecard />
             </div>
           </>
         )}
