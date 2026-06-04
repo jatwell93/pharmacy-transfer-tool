@@ -201,6 +201,17 @@ uploadRoute.post('/upload', async (c) => {
         }
       }
 
+      // Phase 19 — D-02: compute snapshot totals from the INCOMING rows.
+      // Mirror the null logic from the cost coercion below: costEx valid when not NaN and >= 0.
+      let snapshotValue = 0;
+      let snapshotUnits = 0;
+      for (const row of rows) {
+        const validCost = !Number.isNaN(row.costEx) && row.costEx >= 0;
+        const validSoh = !Number.isNaN(row.soh);
+        if (validCost && validSoh) snapshotValue += row.costEx * row.soh;
+        if (validSoh) snapshotUnits += row.soh;
+      }
+
       await withOrgContext<void>(
         dbUrl,
         orgId,
@@ -236,6 +247,17 @@ uploadRoute.post('/upload', async (c) => {
           `,
         );
       }
+
+      // Phase 19 — write the snapshot only after the dead_stock rows are committed,
+      // so a failed upload (which 500s above) records no false trend/MoM history.
+      await withOrgContext<void>(
+        dbUrl,
+        orgId,
+        (tx) => tx`
+          INSERT INTO dead_stock_snapshots (org_id, store_id, snapshot_date, total_value, total_units)
+          VALUES (${orgId}, ${storeId}::uuid, NOW(), ${snapshotValue}, ${snapshotUnits})
+        `,
+      );
     }
 
     return c.json({ ok: true, storeId, storeName, rouRows: rouRowCount, dsRows: dsRowCount, warnings });
