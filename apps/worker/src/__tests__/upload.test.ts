@@ -171,12 +171,14 @@ describe("POST /api/upload", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Call sequence: org upsert, SELECT (found existing store), DELETE dead_stock, INSERT dead_stock
+    // Dead-stock branch call order: org upsert, SELECT (found existing store),
+    // then 3 sequential dead-stock writes — DELETE dead_stock, INSERT dead_stock, INSERT snapshot.
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([{ id: "store-uuid-456" }])   // SELECT stores → found
       .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
-      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Ranged\nXYZ789,5,checked\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -206,13 +208,15 @@ describe("POST /api/upload — Cost Ex column", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock, INSERT dead_stock
+    // Call sequence: org upsert, SELECT (no store), INSERT store, then the 3 dead-stock
+    // writes — DELETE dead_stock, INSERT dead_stock, INSERT dead_stock_snapshots.
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
       .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
       .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
-      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock (with cost_ex)
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock (with cost_ex)
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Cost Ex\nABC,5,4.50\nDEF,3,2.25\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -227,20 +231,23 @@ describe("POST /api/upload — Cost Ex column", () => {
     const body = (await res.json()) as { ok: boolean; warnings: unknown[] };
     expect(body.ok).toBe(true);
     expect(body.warnings).toEqual([]);
-    expect(mockedWithOrgContext).toHaveBeenCalledTimes(5);
+    // org upsert + SELECT + INSERT store + DELETE + INSERT dead_stock + INSERT snapshot = 6
+    expect(mockedWithOrgContext).toHaveBeenCalledTimes(6);
   });
 
   it("Test B: dead-stock upload WITHOUT Cost Ex column still succeeds; warnings is empty", async () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock, INSERT dead_stock
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock,
+    // INSERT dead_stock, INSERT dead_stock_snapshots
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
       .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
       .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
-      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock (no cost_ex column in CSV)
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock (no cost_ex column in CSV)
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH\nABC,5\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -261,13 +268,15 @@ describe("POST /api/upload — Cost Ex column", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock, INSERT dead_stock
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock,
+    // INSERT dead_stock, INSERT dead_stock_snapshots
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
       .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
       .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
-      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Cost Ex\nABC,5,4.50\nNEG,3,-1.50\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -297,13 +306,15 @@ describe("POST /api/upload — Cost Ex column", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock, INSERT dead_stock
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock,
+    // INSERT dead_stock, INSERT dead_stock_snapshots
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
       .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
       .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
-      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Cost Ex\nFREE,5,0\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -318,6 +329,201 @@ describe("POST /api/upload — Cost Ex column", () => {
     const body = (await res.json()) as { ok: boolean; warnings: unknown[] };
     expect(body.ok).toBe(true);
     expect(body.warnings).toEqual([]);
+  });
+});
+
+// --- POST /api/upload — dead_stock_snapshots (Phase 19, SCORE-03/04) ---
+
+// Each withOrgContext mock call is invoked as withOrgContext(dbUrl, orgId, fn),
+// where fn is the synchronous `(tx) => tx`...`` callback. To inspect the SQL a call
+// would run, we re-invoke fn with a fake tagged-template `tx` that captures the
+// static strings (the SQL skeleton) and the interpolated values. This lets us assert
+// on which statement each withOrgContext call carries and on the snapshot totals.
+interface CapturedSql {
+  sql: string;
+  values: unknown[];
+}
+function captureSql(fn: unknown): CapturedSql {
+  const values: unknown[] = [];
+  const fakeTx = (strings: TemplateStringsArray, ...vals: unknown[]) => {
+    values.push(...vals);
+    return undefined as unknown;
+  };
+  (fn as (tx: unknown) => unknown)(fakeTx);
+  // The static strings are recovered via a second pass over the same callback,
+  // but template strings are stable, so we capture them in the same invocation.
+  let sql = "";
+  const fakeTx2 = (strings: TemplateStringsArray, ..._vals: unknown[]) => {
+    sql = strings.join("?");
+    return undefined as unknown;
+  };
+  (fn as (tx: unknown) => unknown)(fakeTx2);
+  return { sql, values };
+}
+
+// Returns the captured SQL + values for the withOrgContext call at the given index.
+function callSql(index: number): CapturedSql {
+  const fn = vi.mocked(withOrgContext).mock.calls[index][2];
+  return captureSql(fn);
+}
+
+describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("writes a snapshot with total_value=56, total_units=8 from the incoming rows", async () => {
+    const app = buildApp();
+
+    const mockedWithOrgContext = vi.mocked(withOrgContext);
+    // Dead-stock branch (existing store) call order:
+    //   0 org upsert, 1 SELECT store, 2 DELETE dead_stock,
+    //   3 INSERT dead_stock, 4 INSERT dead_stock_snapshots
+    mockedWithOrgContext
+      .mockResolvedValueOnce(undefined)                    // org upsert
+      .mockResolvedValueOnce([{ id: "store-uuid-snap" }])  // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
+
+    // Rows: {costEx:10, soh:5} and {costEx:2, soh:3}
+    //   total_value = 10*5 + 2*3 = 56 ; total_units = 5 + 3 = 8
+    const csvContent = "Item Code,SOH,Cost Ex\nABC,5,10\nDEF,3,2\n";
+    const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
+
+    const form = new FormData();
+    form.append("storeName", "SnapStore");
+    form.append("dsFile", dsFile);
+
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(200);
+
+    // The snapshot INSERT is the last (5th) withOrgContext call.
+    const snapshot = callSql(4);
+    expect(snapshot.sql).toContain("INSERT INTO dead_stock_snapshots");
+    // VALUES (orgId, storeId::uuid, NOW(), total_value, total_units)
+    // values captured in order: orgId, storeId, total_value, total_units
+    expect(snapshot.values).toEqual(["org_test", "store-uuid-snap", 56, 8]);
+  });
+
+  it("excludes NaN/negative cost from total_value but keeps valid soh in total_units", async () => {
+    const app = buildApp();
+
+    const mockedWithOrgContext = vi.mocked(withOrgContext);
+    mockedWithOrgContext
+      .mockResolvedValueOnce(undefined)                    // org upsert
+      .mockResolvedValueOnce([{ id: "store-uuid-mix" }])   // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
+
+    // GOOD: costEx=10, soh=4 → value 40, units 4
+    // NOCOST: no Cost Ex cell → NaN cost → value excluded, soh 2 counted
+    // NEG: costEx=-1, soh=3 → value excluded, soh 3 counted
+    //   total_value = 40 ; total_units = 4 + 2 + 3 = 9
+    const csvContent = "Item Code,SOH,Cost Ex\nGOOD,4,10\nNOCOST,2,\nNEG,3,-1\n";
+    const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
+
+    const form = new FormData();
+    form.append("storeName", "MixStore");
+    form.append("dsFile", dsFile);
+
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(200);
+
+    const snapshot = callSql(4);
+    expect(snapshot.sql).toContain("INSERT INTO dead_stock_snapshots");
+    expect(snapshot.values).toEqual(["org_test", "store-uuid-mix", 40, 9]);
+  });
+
+  it("issues the snapshot INSERT AFTER the dead_stock INSERT and the DELETE", async () => {
+    const app = buildApp();
+
+    const mockedWithOrgContext = vi.mocked(withOrgContext);
+    mockedWithOrgContext
+      .mockResolvedValueOnce(undefined)                    // org upsert
+      .mockResolvedValueOnce([{ id: "store-uuid-ord" }])   // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
+
+    const csvContent = "Item Code,SOH,Cost Ex\nABC,5,10\n";
+    const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
+
+    const form = new FormData();
+    form.append("storeName", "OrderStore");
+    form.append("dsFile", dsFile);
+
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(200);
+
+    // Find the index of each statement by inspecting every call's SQL skeleton.
+    const calls = vi.mocked(withOrgContext).mock.calls;
+    const sqls = calls.map((_call, i) => callSql(i).sql);
+    const deleteIdx = sqls.findIndex((s) => s.includes("DELETE FROM dead_stock"));
+    const insertIdx = sqls.findIndex((s) => s.includes("INSERT INTO dead_stock ("));
+    const snapshotIdx = sqls.findIndex((s) => s.includes("INSERT INTO dead_stock_snapshots"));
+
+    expect(deleteIdx).toBeGreaterThanOrEqual(0);
+    expect(insertIdx).toBeGreaterThanOrEqual(0);
+    expect(snapshotIdx).toBeGreaterThanOrEqual(0);
+    // Snapshot is last; dead_stock INSERT after DELETE.
+    expect(snapshotIdx).toBeGreaterThan(insertIdx);
+    expect(insertIdx).toBeGreaterThan(deleteIdx);
+  });
+
+  it("records NO snapshot when the dead_stock INSERT rejects (failed upload → 500)", async () => {
+    const app = buildApp();
+
+    const mockedWithOrgContext = vi.mocked(withOrgContext);
+    // The dead_stock INSERT (4th call, index 3) rejects → handler 500s before the snapshot.
+    mockedWithOrgContext
+      .mockResolvedValueOnce(undefined)                    // org upsert
+      .mockResolvedValueOnce([{ id: "store-uuid-fail" }])  // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockRejectedValueOnce(new Error("insert failed"));  // INSERT dead_stock → rejects
+
+    const csvContent = "Item Code,SOH,Cost Ex\nABC,5,10\n";
+    const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
+
+    const form = new FormData();
+    form.append("storeName", "FailStore");
+    form.append("dsFile", dsFile);
+
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(500);
+
+    // No withOrgContext call carries an INSERT INTO dead_stock_snapshots template.
+    const calls = vi.mocked(withOrgContext).mock.calls;
+    const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
+    expect(sawSnapshot).toBe(false);
+  });
+
+  it("writes NO snapshot for a ROU-only upload", async () => {
+    const app = buildApp();
+
+    const mockedWithOrgContext = vi.mocked(withOrgContext);
+    // ROU-only branch: org upsert, SELECT, INSERT store, DELETE rou_data, INSERT rou_data
+    mockedWithOrgContext
+      .mockResolvedValueOnce(undefined)                    // org upsert
+      .mockResolvedValueOnce([])                           // SELECT stores → not found
+      .mockResolvedValueOnce([{ id: "store-uuid-rou" }])   // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE rou_data
+      .mockResolvedValueOnce(undefined);                   // INSERT rou_data
+
+    const csvContent = "Item Code,ROU Value,SOH\nABC123,2.5,10\n";
+    const rouFile = new File([csvContent], "rou.csv", { type: "text/csv" });
+
+    const form = new FormData();
+    form.append("storeName", "RouOnlyStore");
+    form.append("rouFile", rouFile);
+
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(200);
+
+    const calls = vi.mocked(withOrgContext).mock.calls;
+    const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
+    expect(sawSnapshot).toBe(false);
   });
 });
 
