@@ -27,8 +27,8 @@
 
 - [ ] **SCORE-01**: User can see a scorecard panel showing the top 5 dead stock SKUs by total value across the org
 - [ ] **SCORE-02**: User can see the top 5 departments by total dead stock value across the org
-- [ ] **SCORE-03**: User can see an all-time trend chart of total dead stock value, derived from dead_stock upload timestamps stored in NEON (no new snapshot table required)
-- [ ] **SCORE-04**: User can see a month-over-month comparison showing whether total dead stock value has increased or decreased vs the previous calendar month
+- [ ] **SCORE-03**: User can see an all-time trend chart of total dead stock value, derived from a dead_stock_snapshots history table written on each upload (D-01 — supersedes the original "no new snapshot table" assumption; upload.ts delete-and-replace leaves no history to derive from)
+- [ ] **SCORE-04**: User can see a rolling 30-day vs prior 30-day comparison showing whether total dead stock value has increased or decreased (D-12)
 
 ---
 
@@ -44,7 +44,7 @@
 
 ## Out of Scope (v1.2)
 
-- New NEON snapshot/history table — scorecard derives from existing `dead_stock` rows with `uploaded_at` timestamp
+- ~~New NEON snapshot/history table~~ — SUPERSEDED by D-01: a `dead_stock_snapshots` table IS introduced in Phase 19 because `upload.ts` deletes-and-replaces `dead_stock` per upload, leaving no history to derive a trend from
 - EE web form prefill or API integration — ethicalexchange.com.au has no public API; PDF covers the workflow
 - Mobile native layout — tablet responsive is sufficient
 - In-app expiry/price/image entry form — user fills these fields manually after PDF export
