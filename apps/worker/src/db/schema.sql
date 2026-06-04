@@ -50,6 +50,15 @@ CREATE TABLE IF NOT EXISTS dead_stock (
   uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS dead_stock_snapshots (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id        TEXT NOT NULL,
+  store_id      UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  snapshot_date TIMESTAMPTZ NOT NULL DEFAULT now(),
+  total_value   DOUBLE PRECISION NOT NULL,
+  total_units   DOUBLE PRECISION NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS usage_meters (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id      TEXT NOT NULL REFERENCES orgs(org_id) ON DELETE CASCADE,
@@ -85,6 +94,9 @@ CREATE INDEX IF NOT EXISTS idx_rou_data_sku ON rou_data(sku);
 CREATE INDEX IF NOT EXISTS idx_dead_stock_org ON dead_stock(org_id);
 CREATE INDEX IF NOT EXISTS idx_dead_stock_store ON dead_stock(store_id);
 CREATE INDEX IF NOT EXISTS idx_dead_stock_sku ON dead_stock(sku);
+CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_org   ON dead_stock_snapshots(org_id);
+CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_store ON dead_stock_snapshots(store_id);
+CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_date  ON dead_stock_snapshots(snapshot_date);
 CREATE INDEX IF NOT EXISTS idx_usage_meters_org ON usage_meters(org_id);
 
 -- Enable RLS on all tables
@@ -96,6 +108,8 @@ ALTER TABLE rou_data ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rou_data FORCE ROW LEVEL SECURITY;
 ALTER TABLE dead_stock ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dead_stock FORCE ROW LEVEL SECURITY;
+ALTER TABLE dead_stock_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dead_stock_snapshots FORCE ROW LEVEL SECURITY;
 ALTER TABLE usage_meters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage_meters FORCE ROW LEVEL SECURITY;
 ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
@@ -110,6 +124,13 @@ CREATE POLICY org_isolation ON orgs FOR ALL USING (org_id = (current_setting('re
 CREATE POLICY org_isolation ON stores FOR ALL USING (org_id = (current_setting('request.jwt.claims', true)::json->>'org_id'));
 CREATE POLICY org_isolation ON rou_data FOR ALL USING (org_id = (current_setting('request.jwt.claims', true)::json->>'org_id'));
 CREATE POLICY org_isolation ON dead_stock FOR ALL USING (org_id = (current_setting('request.jwt.claims', true)::json->>'org_id'));
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_policies WHERE policyname = 'org_isolation' AND tablename = 'dead_stock_snapshots'
+  ) THEN
+    CREATE POLICY org_isolation ON dead_stock_snapshots FOR ALL USING (org_id = (current_setting('request.jwt.claims', true)::json->>'org_id'));
+  END IF;
+END $$;
 CREATE POLICY org_isolation ON usage_meters FOR ALL USING (org_id = (current_setting('request.jwt.claims', true)::json->>'org_id'));
 CREATE POLICY org_isolation ON subscriptions FOR ALL USING (org_id = (current_setting('request.jwt.claims', true)::json->>'org_id'));
 -- Webhook handler uses neon() directly (no set_config/RLS context) — permissive policy so INSERT works
@@ -117,5 +138,5 @@ CREATE POLICY webhook_all ON processed_webhook_events FOR ALL USING (true);
 
 -- Grant permissions to app role (no BYPASSRLS)
 -- Verify: SELECT rolbypassrls FROM pg_roles WHERE rolname = 'pharmiq_app'; -- must return 'f'
-GRANT SELECT, INSERT, UPDATE, DELETE ON orgs, stores, rou_data, dead_stock, usage_meters, subscriptions TO pharmiq_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON orgs, stores, rou_data, dead_stock, dead_stock_snapshots, usage_meters, subscriptions TO pharmiq_app;
 GRANT SELECT, INSERT ON processed_webhook_events TO pharmiq_app;
