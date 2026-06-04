@@ -6,6 +6,7 @@ import uploadRoute from './routes/upload';
 import matchRoute from './routes/match';
 import billingRoute from './routes/billing';
 import summaryRoute from './routes/dead-stock-summary';
+import scorecardRoute from './routes/scorecard';
 import webhookRoute from './routes/webhook';
 import type { Env, Variables } from './types';
 
@@ -33,5 +34,6 @@ app.route('/api', uploadRoute);
 app.route('/api', matchRoute);
 app.route('/api', billingRoute);
 app.route('/api', summaryRoute);
+app.route('/api', scorecardRoute);
 
 export default app;
