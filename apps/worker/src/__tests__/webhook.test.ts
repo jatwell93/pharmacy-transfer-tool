@@ -6,9 +6,10 @@ import { Hono } from "hono";
 //   2. sql.transaction(callback) — for checkout.session.completed upsert
 // mockSql must be callable as a template tag AND expose .transaction.
 const { mockSql, mockTransaction } = vi.hoisted(() => {
-  const mockSql = vi.fn().mockResolvedValue([]);
   const mockTransaction = vi.fn();
-  mockSql.transaction = mockTransaction;
+  // Object.assign preserves the Mock type (so .mockResolvedValueOnce / .mock.calls
+  // still typecheck) while adding the .transaction property the handler calls.
+  const mockSql = Object.assign(vi.fn().mockResolvedValue([]), { transaction: mockTransaction });
   return { mockSql, mockTransaction };
 });
 vi.mock("@neondatabase/serverless", () => ({

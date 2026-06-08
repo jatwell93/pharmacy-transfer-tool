@@ -50,6 +50,7 @@ const defaultUsageReturn = {
 const defaultMatchRunReturn = {
   results: [],
   warnings: [],
+  unmatched: [], // Phase 17 EE feature — MatchPage reads this; omitting it crashes the render
   loading: false,
   error: null,
   hasRun: false,
