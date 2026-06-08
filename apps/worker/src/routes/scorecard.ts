@@ -145,7 +145,9 @@ scorecardRoute.get('/scorecard', async (c) => {
     return c.json({
       topSkus: q1.map((r) => ({ storeName: r.store_name, sku: r.sku, description: r.description ?? '', value: Number(r.value) })),
       topDepartments: q2.map((r) => ({ dept: r.dept, value: Number(r.value) })),
-      monthlyTrend: q3.map((r) => ({ month: r.month, totalValue: Number(r.total_value) })),
+      // WR-03: normalize month to an ISO string here so the wire contract is
+      // independent of whether the NEON HTTP driver returns a Date or a string.
+      monthlyTrend: q3.map((r) => ({ month: new Date(r.month as string | Date).toISOString(), totalValue: Number(r.total_value) })),
       mom: {
         currentTotal: Number(q4[0]?.current_total ?? 0),
         priorTotal: Number(q4[0]?.prior_total ?? 0),
