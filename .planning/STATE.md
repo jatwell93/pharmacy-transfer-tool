@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 Phase: 19 (dead-stock-scorecard) — EXECUTING
 Plan: 1 of 5
 Status: Executing Phase 19
-Last activity: 2026-06-02 -- Phase 19 execution started
+Last activity: 2026-06-08 -- Completed quick task 260608-t8q: Dashboard nav link in sidebar
 
 Progress: [██████████] 100%
 
@@ -155,6 +155,7 @@ Recent decisions affecting current work:
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 260513-q01 | Phase 14 gap closure — D-13, D-14, test mock regression | 2026-05-13 | (see below) | [260513-q01-phase14-gap-closure](./quick/260513-q01-phase14-gap-closure/) |
+| 260608-t8q | Dashboard nav link + clickable logo in sidebar | 2026-06-08 | 6072fe4 | [260608-t8q-add-a-dashboard-navigation-link-to-the-a](./quick/260608-t8q-add-a-dashboard-navigation-link-to-the-a/) |
 
 ## Session Continuity
 
