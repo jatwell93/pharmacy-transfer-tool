@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router';
 import { UserButton, SignOutButton } from '@clerk/react';
-import { Upload, GitCompare, CreditCard, Settings, LogOut, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, Upload, GitCompare, CreditCard, Settings, LogOut, Sun, Moon } from 'lucide-react';
 import NavItem from './NavItem';
 
 interface AppShellProps {
@@ -31,10 +32,10 @@ export default function AppShell({ children }: AppShellProps) {
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-[var(--color-surface)] focus:text-[var(--color-teal)] focus:px-3 focus:py-1 focus:rounded focus:z-50">
           Skip to main content
         </a>
-        <div className="flex flex-col leading-tight" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
+        <Link to="/" className="flex flex-col leading-tight" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }} aria-label="Go to Dashboard">
           <span className="font-semibold text-[22px] text-white tracking-[-0.01em]">Pharma IQ</span>
           <span className="text-[11px] text-white/75 tracking-[0.06em] uppercase font-medium">Deadstock Optimiser</span>
-        </div>
+        </Link>
         <div className="flex items-center gap-3">
           <button
             onClick={handleThemeToggle}
@@ -52,6 +53,12 @@ export default function AppShell({ children }: AppShellProps) {
         {/* Sidebar */}
         <aside className="w-60 flex-shrink-0 bg-[var(--color-surface-gray)] border-r border-[var(--color-border-light)] flex flex-col">
           <nav aria-label="Main navigation" className="flex-1 py-4">
+            <NavItem
+              icon={<LayoutDashboard size={16} strokeWidth={1.5} aria-hidden="true" />}
+              label="Dashboard"
+              disabled={false}
+              href="/"
+            />
             <NavItem
               icon={<Upload size={16} strokeWidth={1.5} aria-hidden="true" />}
               label="Upload"
