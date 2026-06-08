@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: executing
-stopped_at: Phase 19 UI-SPEC approved
-last_updated: "2026-06-02T05:56:00.347Z"
-last_activity: 2026-06-02 -- Phase 19 execution started
+status: complete
+stopped_at: Phase 19 complete — milestone v1.2 phases all delivered
+last_updated: "2026-06-08T11:30:00.000Z"
+last_activity: 2026-06-08 -- Phase 19 (Dead Stock Scorecard) complete; 19-04 human-verify approved
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 12
-  completed_plans: 7
-  percent: 58
+  completed_plans: 12
+  percent: 100
 ---
 
 # Project State
@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 ## Current Position
 
-Phase: 19 (dead-stock-scorecard) — EXECUTING
-Plan: 1 of 5
-Status: Executing Phase 19
-Last activity: 2026-06-08 -- Completed quick task 260608-t8q: Dashboard nav link in sidebar
+Phase: 19 (dead-stock-scorecard) — COMPLETE
+Plan: 5 of 5
+Status: Phase 19 complete — milestone v1.2 ready to close
+Last activity: 2026-06-08 -- Phase 19 complete (19-04 human-verify approved); regression green (web 14/14, worker 158/158)
 
 Progress: [██████████] 100%
 
@@ -39,13 +39,13 @@ Progress: [██████████] 100%
 | 16 | Department + Ranged Column Parsing | TABLE-01, TABLE-02 | Complete |
 | 17 | Table Filters + Responsive Layout | TABLE-03..07 | Complete |
 | 18 | Ethical Exchange Export | EE-01..09 | Complete 2026-06-01 (UAT 10/10) |
-| 19 | Dead Stock Scorecard | SCORE-01..04 | Not started |
+| 19 | Dead Stock Scorecard | SCORE-01..04 | Complete 2026-06-08 |
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 7
+- Total plans completed: 12
 - Average duration: -
 - Total execution time: 0 hours
 
