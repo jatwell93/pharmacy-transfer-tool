@@ -4,8 +4,8 @@ milestone: v1.2
 milestone_name: Insights & Listings
 status: executing
 stopped_at: Phase 19 UI-SPEC approved
-last_updated: "2026-06-14T09:14:27.395Z"
-last_activity: 2026-06-14 -- Phase 19 planning complete
+last_updated: "2026-06-14T09:20:14.205Z"
+last_activity: 2026-06-14 -- Phase 19 execution started
 progress:
   total_phases: 4
   completed_phases: 3
@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 ## Current Position
 
-Phase: 19 (dead-stock-scorecard) — COMPLETE
-Plan: 5 of 5
-Status: Ready to execute
-Last activity: 2026-06-14 -- Phase 19 planning complete
+Phase: 19 (dead-stock-scorecard) — EXECUTING
+Plan: 1 of 9
+Status: Executing Phase 19
+Last activity: 2026-06-14 -- Phase 19 execution started
 
 Progress: [██████████] 100%
 

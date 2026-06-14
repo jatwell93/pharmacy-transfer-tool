@@ -62,8 +62,8 @@ Plans:
 **UI hint**: yes
 
 **Wave 4 — Gap closure (UAT test 7: trend chart never renders)** *(snapshot identity: one row per store+period, latest wins; deploy backward-compatible upsert worker BEFORE the constraint migration — review F3)*
-- [ ] 19-07-PLAN.md — upload.ts: optional reportingDate + exact-format/future-date validation + snapshot UPSERT + GET /snapshot-exists (UUID-validated) + upload.test.ts (SCORE-03, SCORE-04)
-- [ ] 19-08-PLAN.md — scorecard.ts: Q3 trend + Q4 MoM both window by reporting_period (NOT snapshot_date), latest-per-store; captured-SQL boundary tests + scorecard.test.ts (SCORE-04)
+- [x] 19-07-PLAN.md — upload.ts: optional reportingDate + exact-format/future-date validation + snapshot UPSERT + GET /snapshot-exists (UUID-validated) + upload.test.ts (SCORE-03, SCORE-04)
+- [x] 19-08-PLAN.md — scorecard.ts: Q3 trend + Q4 MoM both window by reporting_period (NOT snapshot_date), latest-per-store; captured-SQL boundary tests + scorecard.test.ts (SCORE-04)
 
 **Wave 5** *(blocked on Wave 4 — 19-06 depends on the deployed 19-07 upsert worker, review F3)*
 - [ ] 19-06-PLAN.md — Schema: reporting_period DATE column + UNIQUE (org_id, store_id, reporting_period) + migration 003 (txn+lock, pre-DELETE archive, SET DEFAULT) + manual NEON migration (SCORE-03, SCORE-04)
@@ -144,4 +144,4 @@ Plans:
 | 16. Department + Ranged Column Parsing | v1.2 | 0/2 | In progress | - |
 | 17. Table Filters + Responsive Layout | v1.2 | 2/2 | Complete   | 2026-05-14 |
 | 18. Ethical Exchange Export | v1.2 | 3/3 | Complete   | 2026-06-01 |
-| 19. Dead Stock Scorecard | v1.2 | 5/5 | Complete | 2026-06-08 |
+| 19. Dead Stock Scorecard | v1.2 | 7/9 | In Progress|  |
