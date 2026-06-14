@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 19-dead-stock-scorecard
 source: 19-01-SUMMARY.md, 19-02-SUMMARY.md, 19-03-SUMMARY.md, 19-04-SUMMARY.md, 19-05-SUMMARY.md
 started: 2026-06-09T00:00:00Z
@@ -78,8 +78,10 @@ blocked: 0
     - path: "apps/worker/src/routes/upload.ts"
       line: 258
       issue: "snapshot_date set to NOW() instead of a reporting-period date; historical re-uploads cannot build trend/MoM history"
+  decision: "HYBRID (user, 2026-06-14): keep current behaviour as default (snapshot_date = NOW()), but add an OPTIONAL user-supplied reporting date on the upload form. If the user provides a date (e.g. they missed a month and are backfilling), use it for snapshot_date; otherwise default to NOW()."
   missing:
-    - "Decide snapshot_date source: derive from FRED report reporting period if available, or accept a user-supplied/backdated snapshot date on upload, so trend/MoM can be populated with historical data."
-    - "Consider de-duplicating snapshots per (store, period) so re-uploading the same period overwrites rather than stacks."
+    - "Add an optional 'reporting date' (month) input to the dead-stock upload UI; default empty = today."
+    - "Plumb the optional date through the upload request to upload.ts; use it for snapshot_date when present, else NOW(). Validate/parse server-side; reject future dates."
+    - "Consider de-duplicating snapshots per (store, month) so re-uploading the same reporting period overwrites rather than stacks a second point in that month bucket."
   related_observation: "RESOLVED — /upload pie chart showed only one store due to stale single-store state; after re-upload it loaded all 3 stores. Not a persistent defect. topSkus showing only Sunshine is plausible (per-store-SKU ranking; Sunshine holds the top 5 by value), not a scoping bug."
   design_question: true
