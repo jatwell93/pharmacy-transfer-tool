@@ -1,0 +1,85 @@
+---
+status: complete
+phase: 19-dead-stock-scorecard
+source: 19-01-SUMMARY.md, 19-02-SUMMARY.md, 19-03-SUMMARY.md, 19-04-SUMMARY.md, 19-05-SUMMARY.md
+started: 2026-06-09T00:00:00Z
+updated: 2026-06-14T00:00:00Z
+---
+
+## Current Test
+
+[testing complete]
+
+## Tests
+
+### 1. Cold Start Smoke Test
+expected: Kill any running worker/web dev servers. Clear ephemeral state (temp DBs, caches, .wrangler local state). Start the app from scratch (worker + web). Server boots without errors, and a primary action — loading the Dashboard while signed in — returns live data with no 500s in the worker logs.
+result: pass
+
+### 2. Scorecard Appears on Dashboard (All Tiers)
+expected: After at least one dead-stock upload exists, open the Dashboard (route `/`). Below the CTA block, a "Dead Stock Scorecard" panel is visible in a widened container. It appears for every plan tier — including a free-tier account (no upgrade gate hiding it).
+result: pass
+
+### 3. MoM Headline with Inverted Colours
+expected: The scorecard shows a "Dead Stock Value (Rolling 30 Days)" headline with the current 30-day total in AUD. The month-over-month delta uses inverted colours — a DOWN arrow (▼) in teal when dead-stock value fell (good), an UP arrow (▲) in red when it rose (bad).
+result: pass
+
+### 4. No-Prior-Period State
+expected: For an org with only one period of history (no prior 30-day window), instead of an arrow/delta the headline shows a muted "No prior period to compare yet" message — no misleading colour or arrow.
+result: pass
+
+### 5. Top 5 Dead Stock Holdings List
+expected: A "Top 5 Dead Stock Holdings" ranked list shows up to five rows, each with SKU, description, store, and dollar value, ordered by value descending. Holdings with no cost data are excluded (never shown as $0).
+result: pass
+
+### 6. Top 5 Departments by Value List
+expected: A "Top 5 Departments by Value" list (side by side with holdings) shows up to five departments ranked by total value, merged org-wide. Items with no department appear under a "(No department)" bucket.
+result: pass
+
+### 7. All-Time Monthly Trend Chart
+expected: With 2+ months of snapshot history, an all-time monthly trend area chart renders in teal. X-axis labels stay readable (first/last always shown) even as months accumulate.
+result: issue
+reported: "Trend not working. Had an old upload ~30 days ago, then uploaded this month's numbers for 3 stores; re-ran match (worked) but dashboard still shows nothing under trend. Worker logs show all endpoints 200 OK (GET /api/scorecard 200 OK). Side note: on /upload the dead-stock-by-store pie chart only shows ONE store's numbers though 3 stores were uploaded and matched successfully."
+severity: major
+
+### 8. Trend Collecting State
+expected: With fewer than 2 months of history, instead of a chart the panel shows a muted "Trend builds as you upload over time." message.
+result: pass
+note: "User sees exact 'Trend builds as you upload over time.' message. Scorecard response confirms monthlyTrend has exactly 1 point (2026-06-01). Behaves as designed for <2 points — confirms test 7 root cause rather than a defect in this state."
+
+### 9. Missing-Cost Amber Notice
+expected: If any store lacks cost data (hasCostData false), an amber notice appears telling the user to upload a FRED Stock Valuation report — rather than silently undervaluing the totals.
+result: pass
+note: "Correctly hidden with hasCostData=true; user has previously viewed the notice appearing when cost data was missing."
+
+### 10. Snapshot History Accrues on Upload
+expected: Each successful dead-stock upload records one snapshot per store. Re-running the scorecard after a new upload reflects updated trend/MoM data. A ROU-only upload (no dead-stock file) records no snapshot, and a failed dead-stock upload leaves no snapshot row.
+result: pass
+note: "User re-ran a single-store dead-stock upload; rolling 30-day MoM total updated on the dashboard, confirming the snapshot write fires per upload. No new trend point appeared — consistent with the test 7 root cause (snapshot_date=NOW() collapses into the current month bucket)."
+
+## Summary
+
+total: 10
+passed: 9
+issues: 1
+pending: 0
+skipped: 0
+blocked: 0
+
+## Gaps
+
+- truth: "All-time monthly trend chart renders when 2+ months of snapshot history exist"
+  status: failed
+  reason: "User reported: trend shows nothing after an old (~30-day) upload + this month's 3-store upload + successful re-match; scorecard returns 200 OK. Side observation: /upload dead-stock-by-store pie chart shows only 1 of 3 uploaded stores."
+  severity: major
+  test: 7
+  root_cause: "dead_stock_snapshots.snapshot_date is written as NOW() (upload.ts:258), i.e. the upload timestamp, not the report's reporting period. The trend query buckets by date_trunc('month', snapshot_date), so every upload today — including re-uploaded historical files — collapses into the current calendar month (2026-06-01). Result: monthlyTrend always has exactly 1 point until a real new calendar month passes, so the chart never renders. Same cause makes MoM hasPriorData=false (all snapshots within last 30 days)."
+  artifacts:
+    - path: "apps/worker/src/routes/upload.ts"
+      line: 258
+      issue: "snapshot_date set to NOW() instead of a reporting-period date; historical re-uploads cannot build trend/MoM history"
+  missing:
+    - "Decide snapshot_date source: derive from FRED report reporting period if available, or accept a user-supplied/backdated snapshot date on upload, so trend/MoM can be populated with historical data."
+    - "Consider de-duplicating snapshots per (store, period) so re-uploading the same period overwrites rather than stacks."
+  related_observation: "RESOLVED — /upload pie chart showed only one store due to stale single-store state; after re-upload it loaded all 3 stores. Not a persistent defect. topSkus showing only Sunshine is plausible (per-store-SKU ranking; Sunshine holds the top 5 by value), not a scoping bug."
+  design_question: true

@@ -42,7 +42,7 @@
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
-import { withOrgContext, withOrgContextBatch } from '../db/client';
+import { withOrgContext } from '../db/client';
 import { parseRouFile, parseDeadStockFile } from '../lib/parser';
 import type { DataQualityWarning } from '../matcher';
 
@@ -116,11 +116,6 @@ uploadRoute.post('/upload', async (c) => {
           tx`INSERT INTO stores (org_id, name, store_number, created_at)
              VALUES (${orgId}, ${storeName}, ${storeNumber}, NOW()) RETURNING id`,
       );
-      // WR-02: guard against an empty RETURNING result so created[0].id
-      // never throws a bare TypeError swallowed by the outer catch.
-      if (!created[0]?.id) {
-        return c.json({ error: 'Upload failed — could not create store. Please try again.' }, 500);
-      }
       storeId = created[0].id;
     }
 
@@ -145,20 +140,25 @@ uploadRoute.post('/upload', async (c) => {
 
       rouRowCount = rows.length;
 
+      // DELETE existing ROU data for this store (per RESEARCH Pattern 6)
+      await withOrgContext<void>(
+        dbUrl,
+        orgId,
+        (tx) => tx`DELETE FROM rou_data WHERE org_id = ${orgId} AND store_id = ${storeId}`,
+      );
+
       // Bulk INSERT via UNNEST — per RESEARCH Pattern 5
       if (rows.length > 0) {
         const skus = rows.map((r) => r.sku);
         const descriptions = rows.map((r) => r.description);
         const rous = rows.map((r) => r.rou);
-        // WR-01: coerce NaN soh → NULL (mirrors the dead-stock branch).
-        const sohs: (number | null)[] = rows.map((r) => (Number.isNaN(r.soh) ? null : r.soh));
+        const sohs = rows.map((r) => r.soh);
         const ranged = rows.map((r) => r.isRanged);
 
-        // CR-02: DELETE + INSERT run in ONE transaction so a failed INSERT rolls
-        // back the DELETE — a failed upload can never wipe a store's ROU data.
-        await withOrgContextBatch(dbUrl, orgId, (tx) => [
-          tx`DELETE FROM rou_data WHERE org_id = ${orgId} AND store_id = ${storeId}`,
-          tx`
+        await withOrgContext<void>(
+          dbUrl,
+          orgId,
+          (tx) => tx`
             INSERT INTO rou_data (org_id, store_id, sku, description, rou, soh, is_ranged, uploaded_at)
             SELECT ${orgId}, ${storeId}::uuid,
                    unnest(${skus}::text[]),
@@ -168,13 +168,6 @@ uploadRoute.post('/upload', async (c) => {
                    unnest(${ranged}::boolean[]),
                    NOW()
           `,
-        ]);
-      } else {
-        // Empty ROU file: clear existing ROU rows for this store (per RESEARCH Pattern 6).
-        await withOrgContext<void>(
-          dbUrl,
-          orgId,
-          (tx) => tx`DELETE FROM rou_data WHERE org_id = ${orgId} AND store_id = ${storeId}`,
         );
       }
     }
@@ -219,12 +212,16 @@ uploadRoute.post('/upload', async (c) => {
         if (validSoh) snapshotUnits += row.soh;
       }
 
+      await withOrgContext<void>(
+        dbUrl,
+        orgId,
+        (tx) => tx`DELETE FROM dead_stock WHERE org_id = ${orgId} AND store_id = ${storeId}`,
+      );
+
       if (rows.length > 0) {
         const skus = rows.map((r) => r.sku);
         const descriptions = rows.map((r) => r.description);
-        // WR-01: coerce NaN soh → NULL (mirrors cost_ex) so the scorecard
-        // SUM(cost_ex * soh) never turns an entire group's value into NaN.
-        const sohs: (number | null)[] = rows.map((r) => (Number.isNaN(r.soh) ? null : r.soh));
+        const sohs = rows.map((r) => r.soh);
         const ranged = rows.map((r) => r.isRanged);
         const costs: (number | null)[] = rows.map((r) => {
           // D-08: zero is valid (preserved). D-09: negative → NULL (warning emitted above). NaN → NULL.
@@ -234,13 +231,10 @@ uploadRoute.post('/upload', async (c) => {
         });
         const departments = rows.map((r) => r.department);
 
-        // CR-02: DELETE + INSERT + snapshot run in ONE transaction so a failed
-        // INSERT rolls back the DELETE — a failed upload can never wipe a store's
-        // dead stock. CR-01: the snapshot is only written when rows were inserted,
-        // so an empty file never records a spurious $0 snapshot.
-        await withOrgContextBatch(dbUrl, orgId, (tx) => [
-          tx`DELETE FROM dead_stock WHERE org_id = ${orgId} AND store_id = ${storeId}`,
-          tx`
+        await withOrgContext<void>(
+          dbUrl,
+          orgId,
+          (tx) => tx`
             INSERT INTO dead_stock (org_id, store_id, sku, description, soh, is_ranged, cost_ex, department, uploaded_at)
             SELECT ${orgId}, ${storeId}::uuid,
                    unnest(${skus}::text[]),
@@ -251,20 +245,19 @@ uploadRoute.post('/upload', async (c) => {
                    unnest(${departments}::text[]),
                    NOW()
           `,
-          tx`
-            INSERT INTO dead_stock_snapshots (org_id, store_id, snapshot_date, total_value, total_units)
-            VALUES (${orgId}, ${storeId}::uuid, NOW(), ${snapshotValue}, ${snapshotUnits})
-          `,
-        ]);
-      } else {
-        // Empty dead-stock file: clear the store's dead stock but write NO snapshot
-        // (CR-01) and run the DELETE atomically on its own.
-        await withOrgContext<void>(
-          dbUrl,
-          orgId,
-          (tx) => tx`DELETE FROM dead_stock WHERE org_id = ${orgId} AND store_id = ${storeId}`,
         );
       }
+
+      // Phase 19 — write the snapshot only after the dead_stock rows are committed,
+      // so a failed upload (which 500s above) records no false trend/MoM history.
+      await withOrgContext<void>(
+        dbUrl,
+        orgId,
+        (tx) => tx`
+          INSERT INTO dead_stock_snapshots (org_id, store_id, snapshot_date, total_value, total_units)
+          VALUES (${orgId}, ${storeId}::uuid, NOW(), ${snapshotValue}, ${snapshotUnits})
+        `,
+      );
     }
 
     return c.json({ ok: true, storeId, storeName, rouRows: rouRowCount, dsRows: dsRowCount, warnings });

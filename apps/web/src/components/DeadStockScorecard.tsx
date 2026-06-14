@@ -27,7 +27,7 @@ const COLOUR_GOOD = '#0F766E';
 const COLOUR_BAD = '#DC2626';
 
 export function DeadStockScorecard() {
-  const { scorecard, loading, error, refetch } = useScorecard();
+  const { scorecard, loading, error } = useScorecard();
 
   return (
     <section aria-busy={loading} style={{ fontFamily: BODY_FONT }}>
@@ -41,18 +41,9 @@ export function DeadStockScorecard() {
       {loading ? (
         <p className="text-[13px] text-[var(--color-text-muted)]">Loading scorecard…</p>
       ) : error || !scorecard ? (
-        <div className="text-[13px] text-[var(--color-text-muted)]">
-          {/* WR-05: wire the hook's refetch into a retry affordance instead of
-              telling the user to refresh the whole page. */}
-          <p className="mb-2">Scorecard unavailable — please try again.</p>
-          <button
-            type="button"
-            onClick={() => { void refetch(); }}
-            className="rounded-md border border-[var(--color-border-light)] px-3 py-1 text-[13px] font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-gray)]"
-          >
-            Retry
-          </button>
-        </div>
+        <p className="text-[13px] text-[var(--color-text-muted)]">
+          Scorecard unavailable — please refresh or try again.
+        </p>
       ) : (
         <ScorecardBody scorecard={scorecard} />
       )}

@@ -15,16 +15,12 @@ vi.mock("@hono/clerk-auth", () => ({
   }),
 }));
 
-// Mock withOrgContext + withOrgContextBatch so tests do not require a live NEON connection.
-// CR-02: delete-and-replace now runs as a single atomic batch (withOrgContextBatch),
-// so the dead-stock/ROU write paths call the batch helper instead of three separate
-// withOrgContext calls.
+// Mock withOrgContext so tests do not require a live NEON connection
 vi.mock("../db/client", () => ({
   withOrgContext: vi.fn(),
-  withOrgContextBatch: vi.fn(),
 }));
 
-import { withOrgContext, withOrgContextBatch } from "../db/client";
+import { withOrgContext } from "../db/client";
 import { clerkAuth, requireOrg } from "../middleware/auth";
 import uploadRoute from "../routes/upload";
 
@@ -118,13 +114,13 @@ describe("POST /api/upload", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Call sequence: org upsert, SELECT (no store), INSERT store (withOrgContext);
-    // CR-02: DELETE + INSERT rou_data now run as one atomic withOrgContextBatch.
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE rou_data, INSERT rou_data
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
-      .mockResolvedValueOnce([{ id: "store-uuid-123" }]);  // INSERT stores RETURNING id
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT rou_data
+      .mockResolvedValueOnce([{ id: "store-uuid-123" }])   // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE rou_data
+      .mockResolvedValueOnce(undefined);                   // INSERT rou_data
 
     // Minimal valid CSV with required headers
     const csvContent = "Item Code,ROU Value,SOH\nABC123,2.5,10\n";
@@ -147,13 +143,13 @@ describe("POST /api/upload", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Call sequence: org upsert, SELECT (no store), INSERT store (withOrgContext);
-    // CR-02: DELETE + INSERT rou_data now run as one atomic withOrgContextBatch.
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE rou_data, INSERT rou_data
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
-      .mockResolvedValueOnce([{ id: "store-uuid-789" }]);  // INSERT stores RETURNING id
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT rou_data
+      .mockResolvedValueOnce([{ id: "store-uuid-789" }])   // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE rou_data
+      .mockResolvedValueOnce(undefined);                   // INSERT rou_data (with is_ranged column)
 
     // CSV content includes "Ranged" column with checked value
     const csvContent = "Item Code,ROU Value,SOH,Ranged\nABC123,2.5,10,checked\n";
@@ -175,13 +171,14 @@ describe("POST /api/upload", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // Dead-stock branch call order: org upsert, SELECT (found existing store) via
-    // withOrgContext; CR-02: DELETE + INSERT dead_stock + INSERT snapshot now run as
-    // one atomic withOrgContextBatch.
+    // Dead-stock branch call order: org upsert, SELECT (found existing store),
+    // then 3 sequential dead-stock writes — DELETE dead_stock, INSERT dead_stock, INSERT snapshot.
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
-      .mockResolvedValueOnce([{ id: "store-uuid-456" }]);  // SELECT stores → found
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT + snapshot
+      .mockResolvedValueOnce([{ id: "store-uuid-456" }])   // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Ranged\nXYZ789,5,checked\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -211,14 +208,15 @@ describe("POST /api/upload — Cost Ex column", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // CR-02: the 3 dead-stock writes (DELETE + INSERT + snapshot) now run as a single
-    // atomic withOrgContextBatch call, so withOrgContext only handles org upsert,
-    // SELECT store, and INSERT store.
+    // Call sequence: org upsert, SELECT (no store), INSERT store, then the 3 dead-stock
+    // writes — DELETE dead_stock, INSERT dead_stock, INSERT dead_stock_snapshots.
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
-      .mockResolvedValueOnce([{ id: "s1" }]);             // INSERT stores RETURNING id
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT + snapshot
+      .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock (with cost_ex)
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Cost Ex\nABC,5,4.50\nDEF,3,2.25\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -233,23 +231,23 @@ describe("POST /api/upload — Cost Ex column", () => {
     const body = (await res.json()) as { ok: boolean; warnings: unknown[] };
     expect(body.ok).toBe(true);
     expect(body.warnings).toEqual([]);
-    // org upsert + SELECT + INSERT store = 3 withOrgContext calls
-    expect(mockedWithOrgContext).toHaveBeenCalledTimes(3);
-    // The dead-stock delete-and-replace + snapshot is one atomic batch call.
-    expect(vi.mocked(withOrgContextBatch)).toHaveBeenCalledTimes(1);
+    // org upsert + SELECT + INSERT store + DELETE + INSERT dead_stock + INSERT snapshot = 6
+    expect(mockedWithOrgContext).toHaveBeenCalledTimes(6);
   });
 
   it("Test B: dead-stock upload WITHOUT Cost Ex column still succeeds; warnings is empty", async () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // org upsert, SELECT (no store), INSERT store via withOrgContext; CR-02: the
-    // dead-stock DELETE + INSERT + snapshot run as one atomic withOrgContextBatch.
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock,
+    // INSERT dead_stock, INSERT dead_stock_snapshots
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
-      .mockResolvedValueOnce([{ id: "s1" }]);             // INSERT stores RETURNING id
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT + snapshot
+      .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock (no cost_ex column in CSV)
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH\nABC,5\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -270,13 +268,15 @@ describe("POST /api/upload — Cost Ex column", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // org upsert, SELECT (no store), INSERT store via withOrgContext; CR-02: the
-    // dead-stock DELETE + INSERT + snapshot run as one atomic withOrgContextBatch.
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock,
+    // INSERT dead_stock, INSERT dead_stock_snapshots
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
-      .mockResolvedValueOnce([{ id: "s1" }]);             // INSERT stores RETURNING id
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT + snapshot
+      .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Cost Ex\nABC,5,4.50\nNEG,3,-1.50\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -306,13 +306,15 @@ describe("POST /api/upload — Cost Ex column", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // org upsert, SELECT (no store), INSERT store via withOrgContext; CR-02: the
-    // dead-stock DELETE + INSERT + snapshot run as one atomic withOrgContextBatch.
+    // Call sequence: org upsert, SELECT (no store), INSERT store, DELETE dead_stock,
+    // INSERT dead_stock, INSERT dead_stock_snapshots
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert — INSERT INTO orgs ON CONFLICT DO NOTHING
       .mockResolvedValueOnce([])                           // SELECT stores → not found
-      .mockResolvedValueOnce([{ id: "s1" }]);             // INSERT stores RETURNING id
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT + snapshot
+      .mockResolvedValueOnce([{ id: "s1" }])              // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Cost Ex\nFREE,5,0\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -365,26 +367,6 @@ function callSql(index: number): CapturedSql {
   return captureSql(fn);
 }
 
-// CR-02: the dead-stock/ROU delete-and-replace now runs as a single withOrgContextBatch
-// call whose callback returns an ARRAY of statements. captureBatch re-invokes that callback
-// with a fake tagged-template tx and returns one CapturedSql per statement in the batch.
-function captureBatch(fn: unknown): CapturedSql[] {
-  const out: CapturedSql[] = [];
-  const fakeTx = (strings: TemplateStringsArray, ...vals: unknown[]): CapturedSql => ({
-    sql: strings.join("?"),
-    values: vals,
-  });
-  const stmts = (fn as (tx: unknown) => CapturedSql[])(fakeTx);
-  for (const s of stmts) out.push(s);
-  return out;
-}
-
-// Returns the captured statements for the withOrgContextBatch call at the given index.
-function batchSql(index: number): CapturedSql[] {
-  const fn = vi.mocked(withOrgContextBatch).mock.calls[index][2];
-  return captureBatch(fn);
-}
-
 describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -394,13 +376,15 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // CR-02: dead-stock writes are one atomic batch.
-    //   withOrgContext: 0 org upsert, 1 SELECT store
-    //   withOrgContextBatch: 0 → [DELETE, INSERT dead_stock, INSERT snapshot]
+    // Dead-stock branch (existing store) call order:
+    //   0 org upsert, 1 SELECT store, 2 DELETE dead_stock,
+    //   3 INSERT dead_stock, 4 INSERT dead_stock_snapshots
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert
-      .mockResolvedValueOnce([{ id: "store-uuid-snap" }]); // SELECT stores → found
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined);
+      .mockResolvedValueOnce([{ id: "store-uuid-snap" }])  // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     // Rows: {costEx:10, soh:5} and {costEx:2, soh:3}
     //   total_value = 10*5 + 2*3 = 56 ; total_units = 5 + 3 = 8
@@ -414,13 +398,12 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
     expect(res.status).toBe(200);
 
-    // The snapshot INSERT is the 3rd statement in the atomic batch.
-    const stmts = batchSql(0);
-    const snapshot = stmts.find((s) => s.sql.includes("INSERT INTO dead_stock_snapshots"));
-    expect(snapshot).toBeDefined();
+    // The snapshot INSERT is the last (5th) withOrgContext call.
+    const snapshot = callSql(4);
+    expect(snapshot.sql).toContain("INSERT INTO dead_stock_snapshots");
     // VALUES (orgId, storeId::uuid, NOW(), total_value, total_units)
     // values captured in order: orgId, storeId, total_value, total_units
-    expect(snapshot?.values).toEqual(["org_test", "store-uuid-snap", 56, 8]);
+    expect(snapshot.values).toEqual(["org_test", "store-uuid-snap", 56, 8]);
   });
 
   it("excludes NaN/negative cost from total_value but keeps valid soh in total_units", async () => {
@@ -429,8 +412,10 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const mockedWithOrgContext = vi.mocked(withOrgContext);
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert
-      .mockResolvedValueOnce([{ id: "store-uuid-mix" }]);  // SELECT stores → found
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT + snapshot
+      .mockResolvedValueOnce([{ id: "store-uuid-mix" }])   // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     // GOOD: costEx=10, soh=4 → value 40, units 4
     // NOCOST: no Cost Ex cell → NaN cost → value excluded, soh 2 counted
@@ -446,9 +431,9 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
     expect(res.status).toBe(200);
 
-    const snapshot = batchSql(0).find((s) => s.sql.includes("INSERT INTO dead_stock_snapshots"));
-    expect(snapshot).toBeDefined();
-    expect(snapshot?.values).toEqual(["org_test", "store-uuid-mix", 40, 9]);
+    const snapshot = callSql(4);
+    expect(snapshot.sql).toContain("INSERT INTO dead_stock_snapshots");
+    expect(snapshot.values).toEqual(["org_test", "store-uuid-mix", 40, 9]);
   });
 
   it("issues the snapshot INSERT AFTER the dead_stock INSERT and the DELETE", async () => {
@@ -457,8 +442,10 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const mockedWithOrgContext = vi.mocked(withOrgContext);
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert
-      .mockResolvedValueOnce([{ id: "store-uuid-ord" }]);  // SELECT stores → found
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT + snapshot
+      .mockResolvedValueOnce([{ id: "store-uuid-ord" }])   // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockResolvedValueOnce(undefined)                    // INSERT dead_stock
+      .mockResolvedValueOnce(undefined);                   // INSERT dead_stock_snapshots
 
     const csvContent = "Item Code,SOH,Cost Ex\nABC,5,10\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -470,31 +457,31 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
     expect(res.status).toBe(200);
 
-    // CR-02: the three statements run in ONE atomic batch, in array order.
-    const stmts = batchSql(0).map((s) => s.sql);
-    const deleteIdx = stmts.findIndex((s) => s.includes("DELETE FROM dead_stock"));
-    const insertIdx = stmts.findIndex((s) => s.includes("INSERT INTO dead_stock ("));
-    const snapshotIdx = stmts.findIndex((s) => s.includes("INSERT INTO dead_stock_snapshots"));
+    // Find the index of each statement by inspecting every call's SQL skeleton.
+    const calls = vi.mocked(withOrgContext).mock.calls;
+    const sqls = calls.map((_call, i) => callSql(i).sql);
+    const deleteIdx = sqls.findIndex((s) => s.includes("DELETE FROM dead_stock"));
+    const insertIdx = sqls.findIndex((s) => s.includes("INSERT INTO dead_stock ("));
+    const snapshotIdx = sqls.findIndex((s) => s.includes("INSERT INTO dead_stock_snapshots"));
 
     expect(deleteIdx).toBeGreaterThanOrEqual(0);
     expect(insertIdx).toBeGreaterThanOrEqual(0);
     expect(snapshotIdx).toBeGreaterThanOrEqual(0);
-    // Snapshot is last; dead_stock INSERT after DELETE — all within the same transaction.
+    // Snapshot is last; dead_stock INSERT after DELETE.
     expect(snapshotIdx).toBeGreaterThan(insertIdx);
     expect(insertIdx).toBeGreaterThan(deleteIdx);
   });
 
-  it("rolls back the whole batch (DELETE + INSERT + snapshot) when the dead_stock write rejects (failed upload → 500)", async () => {
+  it("records NO snapshot when the dead_stock INSERT rejects (failed upload → 500)", async () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
+    // The dead_stock INSERT (4th call, index 3) rejects → handler 500s before the snapshot.
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert
-      .mockResolvedValueOnce([{ id: "store-uuid-fail" }]); // SELECT stores → found
-    // CR-02: DELETE + INSERT + snapshot are one atomic batch. The batch rejecting
-    // simulates the INSERT failing — the DELETE is rolled back with it (no data loss),
-    // and the snapshot is never committed.
-    vi.mocked(withOrgContextBatch).mockRejectedValueOnce(new Error("insert failed"));
+      .mockResolvedValueOnce([{ id: "store-uuid-fail" }])  // SELECT stores → found
+      .mockResolvedValueOnce(undefined)                    // DELETE dead_stock
+      .mockRejectedValueOnce(new Error("insert failed"));  // INSERT dead_stock → rejects
 
     const csvContent = "Item Code,SOH,Cost Ex\nABC,5,10\n";
     const dsFile = new File([csvContent], "dead-stock.csv", { type: "text/csv" });
@@ -506,8 +493,7 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
     expect(res.status).toBe(500);
 
-    // No withOrgContext call carries an INSERT INTO dead_stock_snapshots template —
-    // the snapshot only ever lives inside the (rolled-back) batch.
+    // No withOrgContext call carries an INSERT INTO dead_stock_snapshots template.
     const calls = vi.mocked(withOrgContext).mock.calls;
     const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
     expect(sawSnapshot).toBe(false);
@@ -517,13 +503,13 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const app = buildApp();
 
     const mockedWithOrgContext = vi.mocked(withOrgContext);
-    // ROU-only branch: org upsert, SELECT, INSERT store (withOrgContext)
-    // then DELETE + INSERT rou_data as one atomic batch (CR-02).
+    // ROU-only branch: org upsert, SELECT, INSERT store, DELETE rou_data, INSERT rou_data
     mockedWithOrgContext
       .mockResolvedValueOnce(undefined)                    // org upsert
       .mockResolvedValueOnce([])                           // SELECT stores → not found
-      .mockResolvedValueOnce([{ id: "store-uuid-rou" }]);  // INSERT stores RETURNING id
-    vi.mocked(withOrgContextBatch).mockResolvedValueOnce(undefined); // DELETE + INSERT rou_data
+      .mockResolvedValueOnce([{ id: "store-uuid-rou" }])   // INSERT stores RETURNING id
+      .mockResolvedValueOnce(undefined)                    // DELETE rou_data
+      .mockResolvedValueOnce(undefined);                   // INSERT rou_data
 
     const csvContent = "Item Code,ROU Value,SOH\nABC123,2.5,10\n";
     const rouFile = new File([csvContent], "rou.csv", { type: "text/csv" });
@@ -535,12 +521,9 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
     expect(res.status).toBe(200);
 
-    // Neither the plain withOrgContext calls nor the ROU batch carry a snapshot INSERT.
     const calls = vi.mocked(withOrgContext).mock.calls;
-    const sawSnapshotPlain = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
-    expect(sawSnapshotPlain).toBe(false);
-    const sawSnapshotBatch = batchSql(0).some((s) => s.sql.includes("INSERT INTO dead_stock_snapshots"));
-    expect(sawSnapshotBatch).toBe(false);
+    const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
+    expect(sawSnapshot).toBe(false);
   });
 });
 
