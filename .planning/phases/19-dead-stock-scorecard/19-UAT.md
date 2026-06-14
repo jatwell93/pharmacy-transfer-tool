@@ -1,9 +1,11 @@
 ---
-status: diagnosed
+status: resolved
 phase: 19-dead-stock-scorecard
 source: 19-01-SUMMARY.md, 19-02-SUMMARY.md, 19-03-SUMMARY.md, 19-04-SUMMARY.md, 19-05-SUMMARY.md
 started: 2026-06-09T00:00:00Z
 updated: 2026-06-14T00:00:00Z
+resolved_by: [19-06, 19-07, 19-08, 19-09]
+resolved_note: "Gap-closure plans 19-06..09 delivered all 5 'missing' items (reporting_period column + UNIQUE constraint, UPSERT snapshot write, optional reporting-month input, MoM latest-per-store by reporting_period, replace warning). User-verified live 2026-06-14 (trend renders 2+ periods, MoM real delta after same-day backfill). NOTE: the related_observation pie-chart 'RESOLVED' was premature — pie chart still shows inconsistent store count; tracked in .planning/todos/pending/pie-chart-store-count-flicker.md."
 ---
 
 ## Current Test
@@ -69,7 +71,7 @@ blocked: 0
 ## Gaps
 
 - truth: "All-time monthly trend chart renders when 2+ months of snapshot history exist"
-  status: failed
+  status: resolved
   reason: "User reported: trend shows nothing after an old (~30-day) upload + this month's 3-store upload + successful re-match; scorecard returns 200 OK. Side observation: /upload dead-stock-by-store pie chart shows only 1 of 3 uploaded stores."
   severity: major
   test: 7
