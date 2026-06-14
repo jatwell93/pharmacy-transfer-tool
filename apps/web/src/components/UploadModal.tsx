@@ -13,6 +13,7 @@ interface UploadModalProps {
 interface FieldErrors {
   rouFile?: string;
   dsFile?: string;
+  reportingDate?: string;
   general?: string;
 }
 
@@ -27,6 +28,8 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
   const [uploadedCounts, setUploadedCounts] = useState<{ rouRows?: number; dsRows?: number } | null>(null);
   const [rouTooltipVisible, setRouTooltipVisible] = useState(false);
   const [dsTooltipVisible, setDsTooltipVisible] = useState(false);
+  const [reportingMonth, setReportingMonth] = useState(''); // YYYY-MM from the month picker; '' = current period
+  const [periodSnapshotExists, setPeriodSnapshotExists] = useState(false);
 
   const storeNameRef = useRef<HTMLInputElement>(null);
   const rouFileRef = useRef<HTMLInputElement>(null);
@@ -46,6 +49,8 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
       setDsFile(null);
       setErrors({});
       setUploadedCounts(null);
+      setReportingMonth('');
+      setPeriodSnapshotExists(false);
     }
   }, [isOpen, store]);
 
@@ -108,7 +113,30 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
     return () => window.removeEventListener('keydown', handleTab);
   }, [isOpen]);
 
+  // F9: existing-store mode only — a new-store flow has no store.id to query until upload time.
+  useEffect(() => {
+    if (!isOpen || !store || dsFile === null) { setPeriodSnapshotExists(false); return; }
+    let cancelled = false;
+    const rd = reportingMonth ? `${reportingMonth}-01` : '';
+    const qs = new URLSearchParams({ storeId: store.id });
+    if (rd) qs.set('reportingDate', rd);
+    fetchApi(`/api/snapshot-exists?${qs.toString()}`)
+      .then(r => r.ok ? r.json() : { exists: false })
+      .then((d: { exists?: boolean }) => { if (!cancelled) setPeriodSnapshotExists(d.exists === true); })
+      .catch(() => { if (!cancelled) setPeriodSnapshotExists(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, store, dsFile, reportingMonth, fetchApi]);
+
   if (!isOpen) return null;
+
+  // F11: compute the current month from LOCAL time (not toISOString, which is UTC and can show the
+  // previous month near local midnight in Australia/Sydney). Returns YYYY-MM.
+  const localCurrentMonth = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  })();
+  const reportingDate = reportingMonth ? `${reportingMonth}-01` : '';
 
   const isExistingStore = store !== null;
   const modalTitle = isExistingStore ? `Upload Files \u2014 ${store.name}` : 'Add Store';
@@ -139,6 +167,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
     if (storeNumber) formData.append('storeNumber', storeNumber);
     if (rouFile) formData.append('rouFile', rouFile);
     if (dsFile) formData.append('dsFile', dsFile);
+    if (dsFile && reportingDate) formData.append('reportingDate', reportingDate);
 
     try {
       const res = await fetchApi('/api/upload', {
@@ -343,12 +372,36 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
               <p className="text-[13px] text-[var(--color-teal)]">✓ {uploadedCounts.dsRows.toLocaleString()} rows recognised</p>
             )}
           </div>
+          {/* Reporting month (optional) — Phase 19 gap closure: backfill/correct a period */}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="reporting-month" className="text-[13px] font-semibold text-[var(--color-text-primary)]">
+              Reporting month <span className="text-[var(--color-text-muted)] font-normal">(optional — defaults to this month)</span>
+            </label>
+            <input
+              id="reporting-month"
+              type="month"
+              value={reportingMonth}
+              max={localCurrentMonth}
+              placeholder="YYYY-MM"
+              onChange={e => setReportingMonth(e.target.value)}
+              disabled={isUploading}
+              className={[fieldClass, 'bg-[var(--color-surface)]'].join(' ')}
+            />
+            {errors.reportingDate && (<p role="alert" className="text-[13px] text-[#EF4444]">{errors.reportingDate}</p>)}
+          </div>
         </div>
 
         {/* Replace-confirmation warning */}
         {replaceWarning && (
           <div className="border-l-4 border-[#D97706] bg-[#FEF3C7] px-4 py-3 text-[13px] text-[#92400E]">
             {replaceWarning}
+          </div>
+        )}
+
+        {/* Period-replace warning (existing-store mode only — F9: new-store mode has no store.id) */}
+        {periodSnapshotExists && dsFile && (
+          <div className="border-l-4 border-[#D97706] bg-[#FEF3C7] px-4 py-3 text-[13px] text-[#92400E]">
+            {store?.name} already has a snapshot for {reportingMonth || 'this month'} — uploading will replace it with the new figures.
           </div>
         )}
 
