@@ -39,6 +39,19 @@
 //   END IF;
 // END $$;
 // GRANT SELECT, INSERT, UPDATE, DELETE ON dead_stock_snapshots TO pharmiq_app;
+//
+// MIGRATION REQUIRED (Phase 19 — reporting_period): Run via NEON SQL editor as neondb_owner.
+// Do NOT use DATABASE_URL (pharmiq_app has no DDL rights). Safe to re-run; runs in one transaction
+// with a SHARE ROW EXCLUSIVE lock and archives deduped rows. Full SQL lives in
+// apps/worker/src/db/migrations/003-snapshot-reporting-period.sql.
+// DEPLOY ORDERING (F3): deploy THIS worker (the upsert in this file, plan 19-07) BEFORE running migration 003,
+//   so the old plain-INSERT worker never hits the UNIQUE constraint after dead_stock was already replaced.
+// Summary:
+//   ALTER TABLE dead_stock_snapshots ADD COLUMN IF NOT EXISTS reporting_period DATE;  -- backfill from snapshot_date
+//   ALTER TABLE dead_stock_snapshots ALTER COLUMN reporting_period SET DEFAULT date_trunc('month', now())::date;
+//   ALTER TABLE dead_stock_snapshots ALTER COLUMN reporting_period SET NOT NULL;
+//   ALTER TABLE dead_stock_snapshots ADD CONSTRAINT uq_dead_stock_snapshots_period
+//     UNIQUE (org_id, store_id, reporting_period);  -- one snapshot per store per period (latest wins)
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../types';

@@ -51,12 +51,14 @@ CREATE TABLE IF NOT EXISTS dead_stock (
 );
 
 CREATE TABLE IF NOT EXISTS dead_stock_snapshots (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  org_id        TEXT NOT NULL,
-  store_id      UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
-  snapshot_date TIMESTAMPTZ NOT NULL DEFAULT now(),
-  total_value   DOUBLE PRECISION NOT NULL,
-  total_units   DOUBLE PRECISION NOT NULL
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id           TEXT NOT NULL,
+  store_id         UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  snapshot_date    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reporting_period DATE NOT NULL DEFAULT date_trunc('month', now())::date,
+  total_value      DOUBLE PRECISION NOT NULL,
+  total_units      DOUBLE PRECISION NOT NULL,
+  CONSTRAINT uq_dead_stock_snapshots_period UNIQUE (org_id, store_id, reporting_period)
 );
 
 CREATE TABLE IF NOT EXISTS usage_meters (
