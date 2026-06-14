@@ -25,10 +25,10 @@
 
 ## Category: Dead Stock Scorecard (Free)
 
-- [ ] **SCORE-01**: User can see a scorecard panel showing the top 5 dead stock SKUs by total value across the org
-- [ ] **SCORE-02**: User can see the top 5 departments by total dead stock value across the org
-- [ ] **SCORE-03**: User can see an all-time trend chart of total dead stock value, derived from a dead_stock_snapshots history table written on each upload (D-01 — supersedes the original "no new snapshot table" assumption; upload.ts delete-and-replace leaves no history to derive from)
-- [ ] **SCORE-04**: User can see a rolling 30-day vs prior 30-day comparison showing whether total dead stock value has increased or decreased (D-12)
+- [x] **SCORE-01**: User can see a scorecard panel showing the top 5 dead stock SKUs by total value across the org
+- [x] **SCORE-02**: User can see the top 5 departments by total dead stock value across the org
+- [x] **SCORE-03**: User can see an all-time trend chart of total dead stock value, derived from a dead_stock_snapshots history table written on each upload (D-01 — supersedes the original "no new snapshot table" assumption; upload.ts delete-and-replace leaves no history to derive from)
+- [x] **SCORE-04**: User can see a rolling 30-day vs prior 30-day comparison showing whether total dead stock value has increased or decreased (D-12)
 
 ---
 

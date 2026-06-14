@@ -144,4 +144,4 @@ Plans:
 | 16. Department + Ranged Column Parsing | v1.2 | 0/2 | In progress | - |
 | 17. Table Filters + Responsive Layout | v1.2 | 2/2 | Complete   | 2026-05-14 |
 | 18. Ethical Exchange Export | v1.2 | 3/3 | Complete   | 2026-06-01 |
-| 19. Dead Stock Scorecard | v1.2 | 9/9 | Complete   | 2026-06-14 |
+| 19. Dead Stock Scorecard | v1.2 | 9/9 | Complete    | 2026-06-14 |
