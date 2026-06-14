@@ -61,6 +61,16 @@ Plans:
 - [ ] 16-02-PLAN.md — Frontend table: useMatchRun.ts + MatchPage.tsx + parser.test.ts new tests
 **UI hint**: yes
 
+**Wave 4 — Gap closure (UAT test 7: trend chart never renders)** *(snapshot identity: one row per store+period, latest wins)*
+- [ ] 19-06-PLAN.md — Schema: reporting_period DATE column + UNIQUE (org_id, store_id, reporting_period) + migration 003 + manual NEON migration (SCORE-03, SCORE-04)
+
+**Wave 5** *(blocked on Wave 4)*
+- [ ] 19-07-PLAN.md — upload.ts: optional reportingDate + future-date validation + snapshot UPSERT + GET /snapshot-exists + upload.test.ts (SCORE-03, SCORE-04)
+- [ ] 19-08-PLAN.md — scorecard.ts Q4 MoM: AVG → latest-per-store (consistency with trend) + scorecard.test.ts (SCORE-04)
+
+**Wave 6** *(blocked on Wave 5)*
+- [ ] 19-09-PLAN.md — UploadModal: optional reporting-month input + reportingDate plumbing + snapshot-exists replace warning + UploadModal.test.tsx (SCORE-03, SCORE-04)
+
 ### Phase 17: Table Filters + Responsive Layout
 **Goal**: Users can slice match results by ranged status, department, store, and minimum transfer value, and view the table on a tablet without layout breakage
 **Depends on**: Phase 16
@@ -98,7 +108,7 @@ Plans:
   2. User can see the top 5 departments ranked by total dead stock value across the org
   3. User can see an all-time trend chart showing total dead stock value across all uploads (derived from a dead_stock_snapshots history table — D-01 supersedes "no new table")
   4. User can see a rolling 30-day vs prior 30-day indicator showing whether total dead stock value increased or decreased (D-12)
-**Plans**: 5 plans
+**Plans**: 9 plans (5 original + 4 gap closure)
 Plans:
 **Wave 1**
 - [x] 19-01-PLAN.md — Schema: dead_stock_snapshots DDL + RLS policy + manual NEON migration (SCORE-03, SCORE-04)
