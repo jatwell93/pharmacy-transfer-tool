@@ -50,6 +50,48 @@ const uploadRoute = new Hono<{ Bindings: Env; Variables: Variables }>();
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
+// Phase 19 gap closure — derive a first-of-month reporting period (YYYY-MM-01) from an optional user
+// date, else from "now". Returns null for a malformed, calendar-invalid, or future date so the caller 400s.
+// F7: exact-format parse — accept ONLY YYYY-MM-DD or YYYY-MM; reject anything Date would silently coerce.
+// F12: UTC normalization — Date.UTC + getUTC* keeps "first-of-month" identical regardless of the Worker's
+//      timezone, so a snapshot never lands in an adjacent month near local midnight.
+function computeReportingPeriod(raw: string | null): string | null {
+  let year: number;
+  let month: number; // 1-12
+  if (raw === null || raw === '') {
+    const now = new Date();
+    year = now.getUTCFullYear();
+    month = now.getUTCMonth() + 1;
+  } else {
+    const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    const ym = /^(\d{4})-(\d{2})$/.exec(raw);
+    if (!full && !ym) return null; // not the contracted format
+    year = Number((full ?? ym)![1]);
+    month = Number((full ?? ym)![2]);
+    if (month < 1 || month > 12) return null;
+    if (full) {
+      const day = Number(full[3]);
+      // Round-trip: a real calendar date must reconstruct the same Y-M-D (rejects 2026-02-31 etc.).
+      const d = new Date(Date.UTC(year, month - 1, day));
+      if (d.getUTCFullYear() !== year || d.getUTCMonth() + 1 !== month || d.getUTCDate() !== day) {
+        return null;
+      }
+      // Future guard: reject any day strictly after today's UTC date.
+      const now = new Date();
+      const todayUTC = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      if (Date.UTC(year, month - 1, day) > todayUTC) return null;
+    } else {
+      // YYYY-MM: reject a month strictly after the current UTC month.
+      const now = new Date();
+      if (year > now.getUTCFullYear() || (year === now.getUTCFullYear() && month > now.getUTCMonth() + 1)) {
+        return null;
+      }
+    }
+  }
+  const mm = String(month).padStart(2, '0');
+  return `${year}-${mm}-01`;
+}
+
 // --- POST /upload ---
 
 uploadRoute.post('/upload', async (c) => {
@@ -59,6 +101,7 @@ uploadRoute.post('/upload', async (c) => {
     const warnings: DataQualityWarning[] = [];
     const storeName = (body['storeName'] as string)?.trim();
     const storeNumber = (body['storeNumber'] as string)?.trim() || null;
+    const reportingDateRaw = (body['reportingDate'] as string)?.trim() || null;
     const rouFile = body['rouFile'];
     const dsFile = body['dsFile'];
 
@@ -201,6 +244,15 @@ uploadRoute.post('/upload', async (c) => {
         }
       }
 
+      // Phase 19 gap closure — validate and compute the reporting period before any DB writes.
+      const reportingPeriod = computeReportingPeriod(reportingDateRaw);
+      if (reportingPeriod === null) {
+        return c.json(
+          { error: 'Reporting date is invalid or in the future. Use YYYY-MM or YYYY-MM-DD in the current month or earlier.', field: 'reportingDate' },
+          400,
+        );
+      }
+
       // Phase 19 — D-02: compute snapshot totals from the INCOMING rows.
       // Mirror the null logic from the cost coercion below: costEx valid when not NaN and >= 0.
       let snapshotValue = 0;
@@ -248,14 +300,28 @@ uploadRoute.post('/upload', async (c) => {
         );
       }
 
-      // Phase 19 — write the snapshot only after the dead_stock rows are committed,
-      // so a failed upload (which 500s above) records no false trend/MoM history.
+      // Phase 19 gap closure — one snapshot per (org, store, reporting_period); latest upload wins.
+      // reporting_period comes from the optional reportingDate (first-of-month) or NOW(). Re-uploading
+      // the same store+period REPLACES the prior snapshot (mirrors dead_stock's delete-and-replace).
+      //
+      // ATOMICITY NOTE (F4): withOrgContext runs ONE query per transaction (see db/client.ts), so the
+      // dead_stock DELETE/INSERT above and this snapshot upsert are SEPARATE transactions — they are NOT
+      // atomic. We deliberately issue the snapshot upsert LAST: if it fails, the request 500s after
+      // dead_stock was already replaced, leaving this period's snapshot history stale (not falsely written).
+      // Ordering snapshot-last preserves the existing invariant that a FAILED upload records no NEW false
+      // history; the residual risk is a stale (not phantom) snapshot for the just-uploaded period, which a
+      // re-upload (upsert) immediately self-heals. A single atomic write would require extending the
+      // withOrgContext helper to accept multiple statements — out of scope for this gap closure.
       await withOrgContext<void>(
         dbUrl,
         orgId,
         (tx) => tx`
-          INSERT INTO dead_stock_snapshots (org_id, store_id, snapshot_date, total_value, total_units)
-          VALUES (${orgId}, ${storeId}::uuid, NOW(), ${snapshotValue}, ${snapshotUnits})
+          INSERT INTO dead_stock_snapshots (org_id, store_id, snapshot_date, reporting_period, total_value, total_units)
+          VALUES (${orgId}, ${storeId}::uuid, NOW(), ${reportingPeriod}::date, ${snapshotValue}, ${snapshotUnits})
+          ON CONFLICT (org_id, store_id, reporting_period) DO UPDATE
+            SET total_value = EXCLUDED.total_value,
+                total_units = EXCLUDED.total_units,
+                snapshot_date = EXCLUDED.snapshot_date
         `,
       );
     }
