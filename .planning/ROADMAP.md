@@ -69,7 +69,7 @@ Plans:
 - [x] 19-06-PLAN.md — Schema: reporting_period DATE column + UNIQUE (org_id, store_id, reporting_period) + migration 003 (txn+lock, pre-DELETE archive, SET DEFAULT) + manual NEON migration (SCORE-03, SCORE-04)
 
 **Wave 6** *(blocked on Wave 5)*
-- [ ] 19-09-PLAN.md — UploadModal: optional reporting-month input (local-time max) + reportingDate plumbing + snapshot-exists replace warning + UploadModal.test.tsx (SCORE-03, SCORE-04)
+- [x] 19-09-PLAN.md — UploadModal: optional reporting-month input (local-time max) + reportingDate plumbing + snapshot-exists replace warning + UploadModal.test.tsx (SCORE-03, SCORE-04)
 
 ### Phase 17: Table Filters + Responsive Layout
 **Goal**: Users can slice match results by ranged status, department, store, and minimum transfer value, and view the table on a tablet without layout breakage
@@ -144,4 +144,4 @@ Plans:
 | 16. Department + Ranged Column Parsing | v1.2 | 0/2 | In progress | - |
 | 17. Table Filters + Responsive Layout | v1.2 | 2/2 | Complete   | 2026-05-14 |
 | 18. Ethical Exchange Export | v1.2 | 3/3 | Complete   | 2026-06-01 |
-| 19. Dead Stock Scorecard | v1.2 | 8/9 | In Progress|  |
+| 19. Dead Stock Scorecard | v1.2 | 9/9 | Complete   | 2026-06-14 |
