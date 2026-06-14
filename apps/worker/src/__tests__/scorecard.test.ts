@@ -60,6 +60,25 @@ function mockQueries(q1: unknown, q2: unknown, q3: unknown, q4: unknown, q5: unk
     .mockResolvedValueOnce(q5);
 }
 
+// Re-invoke a withOrgContext callback with a fake tagged-template tx to recover the SQL skeleton
+// (static strings joined by "?") so tests can assert the EMITTED query, not just source text. Mirrors
+// the helper in upload.test.ts. callSql(i) inspects the i-th withOrgContext call (q1=0 ... q5=4).
+interface CapturedSql { sql: string; values: unknown[]; }
+function captureSql(fn: unknown): CapturedSql {
+  const values: unknown[] = [];
+  let sql = "";
+  (fn as (tx: unknown) => unknown)((strings: TemplateStringsArray, ...vals: unknown[]) => {
+    sql = strings.join("?");
+    values.push(...vals);
+    return undefined as unknown;
+  });
+  return { sql, values };
+}
+function callSql(index: number): CapturedSql {
+  const fn = vi.mocked(withOrgContext).mock.calls[index][2];
+  return captureSql(fn);
+}
+
 describe("GET /api/scorecard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -267,5 +286,52 @@ describe("GET /api/scorecard", () => {
     const body = (await res.json()) as { error: unknown };
     expect(typeof body.error).toBe("string");
     expect(body.error).not.toContain("connection failed");
+  });
+
+  // Phase 19 gap closure (F2) — prove Q4 window MEMBERSHIP is by reporting_period (not upload time).
+  // Captured-SQL assertions: the emitted Q4 query must filter windows on reporting_period and must NOT
+  // filter window membership on snapshot_date. This is the test that would have caught the original defect.
+  it("Q4 windows membership by reporting_period, never by snapshot_date (F1/F2 boundary)", async () => {
+    const app = buildApp();
+    mockQueries([], [], [], [{ current_total: 0, prior_total: 0, has_prior_data: false }], [{ has_cost_data: false }]);
+    const res = await app.request("/api/scorecard", { method: "GET" }, TEST_ENV);
+    expect(res.status).toBe(200);
+    const q4 = callSql(3); // q1=0, q2=1, q3=2, q4=3, q5=4
+    // Window membership is by reporting_period:
+    expect(q4.sql).toContain("AND reporting_period = (SELECT reporting_period FROM cur_period)");
+    expect(q4.sql).toContain("AND reporting_period = (SELECT reporting_period FROM prior_period)");
+    // Latest-per-store ordering is reporting_period-first (bucket), snapshot_date only as tie-break:
+    expect(q4.sql).toContain("ORDER BY store_id, reporting_period DESC, snapshot_date DESC");
+    // snapshot_date is NOT used for window membership (the original defect):
+    expect(q4.sql).not.toContain("snapshot_date >= NOW()");
+    expect(q4.sql).not.toContain("INTERVAL '30 days'");
+    expect(q4.sql).not.toContain("AVG(total_value)");
+  });
+
+  it("a May report (uploaded in June) lands in the PRIOR window while June lands in the CURRENT window (F2)", async () => {
+    // The route picks CURRENT = latest reporting_period, PRIOR = the one before. With reporting_period
+    // 2026-05-01 and 2026-06-01 present, June is current and May is prior REGARDLESS of upload time.
+    // We assert the route maps the (mocked) period-windowed totals straight through with hasPriorData true,
+    // and — crucially — that the emitted SQL derives the windows from reporting_period (captured above), so
+    // upload time cannot reclassify May into the current window.
+    const app = buildApp();
+    mockQueries(
+      [], [], [],
+      [{ current_total: 300, prior_total: 200, has_prior_data: true }], // June=current(300), May=prior(200)
+      [{ has_cost_data: true }],
+    );
+    const res = await app.request("/api/scorecard", { method: "GET" }, TEST_ENV);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScorecardBody;
+    expect(body.mom.currentTotal).toBe(300);
+    expect(body.mom.priorTotal).toBe(200);
+    expect(body.mom.hasPriorData).toBe(true);
+    // Window basis proof: the emitted Q4 SQL selects the current period as the MAX reporting_period
+    // (rn=1 over ORDER BY reporting_period DESC) and the prior as rn=2 — so a late-uploaded older period
+    // can never become the current window (F1 ordering).
+    const q4 = callSql(3);
+    expect(q4.sql).toContain("ROW_NUMBER() OVER (ORDER BY reporting_period DESC)");
+    expect(q4.sql).toContain("WHERE rn = 1");
+    expect(q4.sql).toContain("WHERE rn = 2");
   });
 });
