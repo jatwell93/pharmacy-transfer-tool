@@ -61,15 +61,15 @@ Plans:
 - [ ] 16-02-PLAN.md — Frontend table: useMatchRun.ts + MatchPage.tsx + parser.test.ts new tests
 **UI hint**: yes
 
-**Wave 4 — Gap closure (UAT test 7: trend chart never renders)** *(snapshot identity: one row per store+period, latest wins)*
-- [ ] 19-06-PLAN.md — Schema: reporting_period DATE column + UNIQUE (org_id, store_id, reporting_period) + migration 003 + manual NEON migration (SCORE-03, SCORE-04)
+**Wave 4 — Gap closure (UAT test 7: trend chart never renders)** *(snapshot identity: one row per store+period, latest wins; deploy backward-compatible upsert worker BEFORE the constraint migration — review F3)*
+- [ ] 19-07-PLAN.md — upload.ts: optional reportingDate + exact-format/future-date validation + snapshot UPSERT + GET /snapshot-exists (UUID-validated) + upload.test.ts (SCORE-03, SCORE-04)
+- [ ] 19-08-PLAN.md — scorecard.ts: Q3 trend + Q4 MoM both window by reporting_period (NOT snapshot_date), latest-per-store; captured-SQL boundary tests + scorecard.test.ts (SCORE-04)
 
-**Wave 5** *(blocked on Wave 4)*
-- [ ] 19-07-PLAN.md — upload.ts: optional reportingDate + future-date validation + snapshot UPSERT + GET /snapshot-exists + upload.test.ts (SCORE-03, SCORE-04)
-- [ ] 19-08-PLAN.md — scorecard.ts Q4 MoM: AVG → latest-per-store (consistency with trend) + scorecard.test.ts (SCORE-04)
+**Wave 5** *(blocked on Wave 4 — 19-06 depends on the deployed 19-07 upsert worker, review F3)*
+- [ ] 19-06-PLAN.md — Schema: reporting_period DATE column + UNIQUE (org_id, store_id, reporting_period) + migration 003 (txn+lock, pre-DELETE archive, SET DEFAULT) + manual NEON migration (SCORE-03, SCORE-04)
 
 **Wave 6** *(blocked on Wave 5)*
-- [ ] 19-09-PLAN.md — UploadModal: optional reporting-month input + reportingDate plumbing + snapshot-exists replace warning + UploadModal.test.tsx (SCORE-03, SCORE-04)
+- [ ] 19-09-PLAN.md — UploadModal: optional reporting-month input (local-time max) + reportingDate plumbing + snapshot-exists replace warning + UploadModal.test.tsx (SCORE-03, SCORE-04)
 
 ### Phase 17: Table Filters + Responsive Layout
 **Goal**: Users can slice match results by ranged status, department, store, and minimum transfer value, and view the table on a tablet without layout breakage

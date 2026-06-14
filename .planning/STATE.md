@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: complete
-stopped_at: Phase 19 complete — milestone v1.2 phases all delivered
-last_updated: "2026-06-08T11:30:00.000Z"
-last_activity: 2026-06-08 -- Phase 19 (Dead Stock Scorecard) complete; 19-04 human-verify approved
+status: executing
+stopped_at: Phase 19 UI-SPEC approved
+last_updated: "2026-06-14T09:14:27.395Z"
+last_activity: 2026-06-14 -- Phase 19 planning complete
 progress:
   total_phases: 4
-  completed_phases: 4
-  total_plans: 12
+  completed_phases: 3
+  total_plans: 16
   completed_plans: 12
-  percent: 100
+  percent: 75
 ---
 
 # Project State
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 Phase: 19 (dead-stock-scorecard) — COMPLETE
 Plan: 5 of 5
-Status: Phase 19 complete — milestone v1.2 ready to close
-Last activity: 2026-06-08 -- Phase 19 complete (19-04 human-verify approved); regression green (web 14/14, worker 158/158)
+Status: Ready to execute
+Last activity: 2026-06-14 -- Phase 19 planning complete
 
 Progress: [██████████] 100%
 
