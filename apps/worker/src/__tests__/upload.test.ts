@@ -401,9 +401,13 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     // The snapshot INSERT is the last (5th) withOrgContext call.
     const snapshot = callSql(4);
     expect(snapshot.sql).toContain("INSERT INTO dead_stock_snapshots");
-    // VALUES (orgId, storeId::uuid, NOW(), total_value, total_units)
-    // values captured in order: orgId, storeId, total_value, total_units
-    expect(snapshot.values).toEqual(["org_test", "store-uuid-snap", 56, 8]);
+    expect(snapshot.sql).toContain("ON CONFLICT (org_id, store_id, reporting_period) DO UPDATE");
+    // values: orgId, storeId, reporting_period (YYYY-MM-01), total_value, total_units
+    expect(snapshot.values[0]).toBe("org_test");
+    expect(snapshot.values[1]).toBe("store-uuid-snap");
+    expect(snapshot.values[2]).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(snapshot.values[3]).toBe(56);
+    expect(snapshot.values[4]).toBe(8);
   });
 
   it("excludes NaN/negative cost from total_value but keeps valid soh in total_units", async () => {
@@ -433,7 +437,12 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
 
     const snapshot = callSql(4);
     expect(snapshot.sql).toContain("INSERT INTO dead_stock_snapshots");
-    expect(snapshot.values).toEqual(["org_test", "store-uuid-mix", 40, 9]);
+    // values: orgId, storeId, reporting_period (YYYY-MM-01), total_value, total_units
+    expect(snapshot.values[0]).toBe("org_test");
+    expect(snapshot.values[1]).toBe("store-uuid-mix");
+    expect(snapshot.values[2]).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(snapshot.values[3]).toBe(40);
+    expect(snapshot.values[4]).toBe(9);
   });
 
   it("issues the snapshot INSERT AFTER the dead_stock INSERT and the DELETE", async () => {
@@ -524,6 +533,89 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const calls = vi.mocked(withOrgContext).mock.calls;
     const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
     expect(sawSnapshot).toBe(false);
+  });
+
+  it("uses the supplied reportingDate (first-of-month) as the snapshot reporting_period", async () => {
+    const app = buildApp();
+    const m = vi.mocked(withOrgContext);
+    m.mockResolvedValueOnce(undefined)               // org upsert
+     .mockResolvedValueOnce([{ id: "store-rd" }])    // SELECT store found
+     .mockResolvedValueOnce(undefined)               // DELETE dead_stock
+     .mockResolvedValueOnce(undefined)               // INSERT dead_stock
+     .mockResolvedValueOnce(undefined);              // UPSERT snapshot
+    const form = new FormData();
+    form.append("storeName", "RDStore");
+    form.append("reportingDate", "2026-05-15");
+    form.append("dsFile", new File(["Item Code,SOH,Cost Ex\nABC,5,10\n"], "ds.csv", { type: "text/csv" }));
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(200);
+    const snap = callSql(4);
+    expect(snap.values[2]).toBe("2026-05-01");
+  });
+
+  it("rejects a future reportingDate with 400 and writes no snapshot", async () => {
+    const app = buildApp();
+    const m = vi.mocked(withOrgContext);
+    m.mockResolvedValueOnce(undefined)               // org upsert
+     .mockResolvedValueOnce([{ id: "store-fut" }]);  // SELECT store found
+    const form = new FormData();
+    form.append("storeName", "FutureStore");
+    form.append("reportingDate", "2999-01-01");
+    form.append("dsFile", new File(["Item Code,SOH,Cost Ex\nABC,5,10\n"], "ds.csv", { type: "text/csv" }));
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { field: string };
+    expect(body.field).toBe("reportingDate");
+    const calls = vi.mocked(withOrgContext).mock.calls;
+    const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
+    expect(sawSnapshot).toBe(false);
+    expect(calls.length).toBe(2); // org upsert + store SELECT only; the handler 400s before any write
+  });
+
+  it("rejects a calendar-invalid reportingDate (e.g. 2026-02-31) with 400 and writes no snapshot", async () => {
+    const app = buildApp();
+    const m = vi.mocked(withOrgContext);
+    m.mockResolvedValueOnce(undefined)               // org upsert
+     .mockResolvedValueOnce([{ id: "store-inv" }]);  // SELECT store found
+    const form = new FormData();
+    form.append("storeName", "InvalidDateStore");
+    form.append("reportingDate", "2026-02-31");      // matches ^\d{4}-\d{2}-\d{2}$ but is not a real date
+    form.append("dsFile", new File(["Item Code,SOH,Cost Ex\nABC,5,10\n"], "ds.csv", { type: "text/csv" }));
+    const res = await app.request("/api/upload", { method: "POST", body: form }, TEST_ENV);
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { field: string };
+    expect(body.field).toBe("reportingDate");
+    const calls = vi.mocked(withOrgContext).mock.calls;
+    const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
+    expect(sawSnapshot).toBe(false);
+  });
+});
+
+// --- GET /api/snapshot-exists ---
+
+describe("GET /api/snapshot-exists", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("returns exists:true when a snapshot row is present for store+period", async () => {
+    const app = buildApp();
+    vi.mocked(withOrgContext).mockResolvedValueOnce([{ exists: true }]);
+    const res = await app.request("/api/snapshot-exists?storeId=11111111-1111-1111-1111-111111111111&reportingDate=2026-05-10", { method: "GET" }, TEST_ENV);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { exists: boolean }).exists).toBe(true);
+  });
+
+  it("returns 400 when storeId is missing", async () => {
+    const app = buildApp();
+    const res = await app.request("/api/snapshot-exists", { method: "GET" }, TEST_ENV);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 (not 500) when storeId is not a UUID, without querying the DB", async () => {
+    const app = buildApp();
+    const res = await app.request("/api/snapshot-exists?storeId=not-a-uuid", { method: "GET" }, TEST_ENV);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { field?: string }).field).toBe("storeId");
+    expect(vi.mocked(withOrgContext).mock.calls.length).toBe(0); // F8: rejected before any DB call
   });
 });
 

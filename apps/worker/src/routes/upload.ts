@@ -383,4 +383,39 @@ uploadRoute.get('/stores', async (c) => {
   }
 });
 
+// --- GET /snapshot-exists?storeId=&reportingDate= ---
+// Phase 19 gap closure — lets the upload UI warn that uploading will REPLACE an existing
+// store+period snapshot (last-write-wins). reportingDate optional; defaults to current period.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+uploadRoute.get('/snapshot-exists', async (c) => {
+  try {
+    const orgId = c.get('orgId');
+    const dbUrl = c.env.DATABASE_URL;
+    const storeId = c.req.query('storeId');
+    if (!storeId) return c.json({ error: 'storeId is required' }, 400);
+    // F8: validate storeId as a UUID BEFORE the query so a malformed id 400s instead of causing a DB 500.
+    if (!UUID_RE.test(storeId)) return c.json({ error: 'storeId must be a valid UUID', field: 'storeId' }, 400);
+    const reportingPeriod = computeReportingPeriod(c.req.query('reportingDate') ?? null);
+    if (reportingPeriod === null) {
+      return c.json({ error: 'reportingDate is invalid or in the future', field: 'reportingDate' }, 400);
+    }
+    // F13: the NEON HTTP driver may serialize the SQL boolean as the string "true"/"false";
+    // type the row as boolean | string so the runtime === 'true' comparison type-checks.
+    const rows = await withOrgContext<Array<{ exists: boolean | string }>>(
+      dbUrl,
+      orgId,
+      (tx) => tx`
+        SELECT EXISTS (
+          SELECT 1 FROM dead_stock_snapshots
+          WHERE org_id = ${orgId} AND store_id = ${storeId}::uuid AND reporting_period = ${reportingPeriod}::date
+        ) AS exists
+      `,
+    );
+    return c.json({ exists: rows[0]?.exists === true || rows[0]?.exists === 'true' });
+  } catch (err) {
+    console.error('[snapshot-exists] handler error:', err);
+    return c.json({ error: 'Failed to check snapshot. Please try again.' }, 500);
+  }
+});
+
 export default uploadRoute;
