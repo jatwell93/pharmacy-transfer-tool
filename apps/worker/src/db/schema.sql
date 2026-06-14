@@ -99,6 +99,8 @@ CREATE INDEX IF NOT EXISTS idx_dead_stock_sku ON dead_stock(sku);
 CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_org   ON dead_stock_snapshots(org_id);
 CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_store ON dead_stock_snapshots(store_id);
 CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_date  ON dead_stock_snapshots(snapshot_date);
+-- CR-02: compound index serving scorecard Q3/Q4 (org-scoped, latest-per-period via snapshot_date DESC).
+CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_period ON dead_stock_snapshots(org_id, store_id, reporting_period, snapshot_date DESC);
 CREATE INDEX IF NOT EXISTS idx_usage_meters_org ON usage_meters(org_id);
 
 -- Enable RLS on all tables

@@ -38,7 +38,7 @@ BEGIN
     FROM dead_stock_snapshots d
     JOIN dead_stock_snapshots keep
       ON d.org_id = keep.org_id AND d.store_id = keep.store_id
-     AND date_trunc('month', d.snapshot_date)::date = date_trunc('month', keep.snapshot_date)::date
+     AND d.reporting_period = keep.reporting_period
     WHERE (d.snapshot_date < keep.snapshot_date
            OR (d.snapshot_date = keep.snapshot_date AND d.id < keep.id));
   RAISE NOTICE 'Migration 003 preflight: % total rows, % duplicate losers to archive+delete', total_before, losers;
@@ -50,7 +50,7 @@ INSERT INTO dead_stock_snapshots_dedup_archive
   FROM dead_stock_snapshots d
   JOIN dead_stock_snapshots keep
     ON d.org_id = keep.org_id AND d.store_id = keep.store_id
-   AND date_trunc('month', d.snapshot_date)::date = date_trunc('month', keep.snapshot_date)::date
+   AND d.reporting_period = keep.reporting_period
   WHERE (d.snapshot_date < keep.snapshot_date
          OR (d.snapshot_date = keep.snapshot_date AND d.id < keep.id));
 
@@ -60,7 +60,7 @@ DELETE FROM dead_stock_snapshots d
   USING dead_stock_snapshots keep
   WHERE d.org_id = keep.org_id
     AND d.store_id = keep.store_id
-    AND date_trunc('month', d.snapshot_date)::date = date_trunc('month', keep.snapshot_date)::date
+    AND d.reporting_period = keep.reporting_period
     AND (d.snapshot_date < keep.snapshot_date
          OR (d.snapshot_date = keep.snapshot_date AND d.id < keep.id));
 
@@ -81,5 +81,13 @@ DO $$ BEGIN
       ADD CONSTRAINT uq_dead_stock_snapshots_period UNIQUE (org_id, store_id, reporting_period);
   END IF;
 END $$;
+
+-- 7. (CR-02) Compound index covering the scorecard Q3/Q4 access pattern:
+--    DISTINCT ON (store_id, reporting_period) ... WHERE org_id = ? ORDER BY ..., snapshot_date DESC.
+--    The UNIQUE constraint above indexes (org_id, store_id, reporting_period) but not snapshot_date, so
+--    the latest-per-period tie-break still sorts in memory. This index serves the full ORDER BY and keeps
+--    Q3/Q4 off a sequential scan within the Worker CPU budget. Idempotent (IF NOT EXISTS).
+CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_period
+  ON dead_stock_snapshots (org_id, store_id, reporting_period, snapshot_date DESC);
 
 COMMIT;
