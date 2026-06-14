@@ -1,170 +1,370 @@
 ---
 phase: 19-dead-stock-scorecard
-reviewed: 2026-06-08T00:00:00Z
+reviewed: 2026-06-14T00:00:00Z
 depth: standard
-files_reviewed: 10
+files_reviewed: 8
 files_reviewed_list:
-  - apps/web/src/components/DeadStockScorecard.test.tsx
-  - apps/web/src/components/DeadStockScorecard.tsx
-  - apps/web/src/hooks/useScorecard.ts
-  - apps/web/src/pages/Dashboard.tsx
-  - apps/worker/src/__tests__/scorecard.test.ts
-  - apps/worker/src/__tests__/upload.test.ts
-  - apps/worker/src/db/schema.sql
-  - apps/worker/src/index.ts
-  - apps/worker/src/routes/scorecard.ts
   - apps/worker/src/routes/upload.ts
+  - apps/worker/src/__tests__/upload.test.ts
+  - apps/worker/src/routes/scorecard.ts
+  - apps/worker/src/__tests__/scorecard.test.ts
+  - apps/worker/src/db/schema.sql
+  - apps/worker/src/db/migrations/003-snapshot-reporting-period.sql
+  - apps/web/src/components/UploadModal.tsx
+  - apps/web/src/components/UploadModal.test.tsx
 findings:
-  critical: 2
+  critical: 3
   warning: 5
-  info: 4
+  info: 3
   total: 11
 status: issues_found
 ---
 
-# Phase 19: Code Review Report
+# Phase 19 Gap-Closure: Code Review Report
 
-**Reviewed:** 2026-06-08
+**Reviewed:** 2026-06-14T00:00:00Z
 **Depth:** standard
-**Files Reviewed:** 10
+**Files Reviewed:** 8
 **Status:** issues_found
 
 ## Summary
 
-Phase 19 adds the Dead Stock Scorecard: a `dead_stock_snapshots` table, a snapshot write on every dead-stock upload, a 5-query `/api/scorecard` aggregation route, and a React component that renders MoM, two ranked lists, and an all-time trend chart. The boolean-coercion handling (`toBool`) and the `Number()` numeric coercion are correct and well-tested, and the RLS / org-scoping discipline is consistent with the rest of the codebase.
+This review covers the Phase 19 gap-closure changes: the `reporting_period` UPSERT snapshot write
+and `snapshot-exists` endpoint in `upload.ts`, scorecard Q3/Q4 period windowing in `scorecard.ts`,
+the single-transaction NEON migration `003-snapshot-reporting-period.sql`, the updated `schema.sql`,
+and the `UploadModal` reporting-month input and snapshot-exists warning.
 
-Two correctness defects undermine the snapshot data that the entire scorecard is built on:
+The SQL injection surface is clean — all DB writes use the NEON tagged-template driver with no
+string interpolation of user-supplied values. UUID pre-validation on `/snapshot-exists` (F8) is
+present and correct. The `computeReportingPeriod` round-trip validation for calendar invalidity
+(2026-02-31 etc.) and the UTC normalization (F12) are correct. The UPSERT ON CONFLICT target
+matches both the migration and schema UNIQUE constraint. The boolean coercion (`toBool`) and
+`Number()` defensive wrappers in `scorecard.ts` are correct.
 
-1. A **spurious $0 snapshot** is written whenever a dead-stock file parses to zero rows, silently corrupting the trend and MoM datasets.
-2. The DELETE → INSERT → snapshot sequence on a dead-stock upload runs as **three independent (non-atomic) transactions**, so a mid-sequence failure wipes a store's dead stock with no rollback — a data-loss path.
-
-Both are in `apps/worker/src/routes/upload.ts`. Several warnings concern NaN handling, an unguarded array index, and test coverage that mocks past the actual serialization risk.
-
-## Critical Issues
-
-### CR-01: Empty dead-stock upload writes a spurious $0 snapshot, corrupting the trend and MoM
-
-**File:** `apps/worker/src/routes/upload.ts:221-260`
-**Issue:** When a dead-stock file is provided but parses to zero rows (e.g. a header-only export, or a file whose rows are all dropped because Item Code is blank), the `if (rows.length > 0)` guard skips the `dead_stock` INSERT — but the snapshot INSERT at lines 253-260 is **unconditional**. It runs with `snapshotValue = 0` and `snapshotUnits = 0`. That writes a `dead_stock_snapshots` row with `total_value = 0, total_units = 0` and `snapshot_date = NOW()`.
-
-Downstream this corrupts the two datasets the snapshot feeds:
-- **SCORE-03 trend (Q3):** the latest snapshot per store/month wins (`DISTINCT ON ... ORDER BY snapshot_date DESC`), so a stray empty upload makes the store's month collapse to $0 even though prior real data exists.
-- **SCORE-04 MoM (Q4):** the $0 snapshot is averaged into `current_window`, pulling the rolling-30 headline down toward zero.
-
-A user who re-uploads an accidentally-empty file silently destroys their own trend history. None of the Phase 19 tests cover the `rows.length === 0` dead-stock path, so this is uncaught.
-
-**Fix:** Only write the snapshot when dead-stock rows were actually inserted:
-```ts
-if (rows.length > 0) {
-  // ... existing dead_stock INSERT ...
-
-  await withOrgContext<void>(
-    dbUrl,
-    orgId,
-    (tx) => tx`
-      INSERT INTO dead_stock_snapshots (org_id, store_id, snapshot_date, total_value, total_units)
-      VALUES (${orgId}, ${storeId}::uuid, NOW(), ${snapshotValue}, ${snapshotUnits})
-    `,
-  );
-}
-```
-(Move the snapshot INSERT inside the `if (rows.length > 0)` block, or guard it with `if (dsRowCount && dsRowCount > 0)`.)
-
-### CR-02: Non-atomic DELETE + INSERT on dead-stock upload — failed upload wipes a store's dead stock with no rollback
-
-**File:** `apps/worker/src/routes/upload.ts:215-260` (and the ROU branch at 144-172)
-**Issue:** `withOrgContext` (see `apps/worker/src/db/client.ts:25`) opens a **fresh NEON HTTP transaction per call** — `const sql = neon(databaseUrl); ... sql.transaction(...)`. Each `withOrgContext` invocation is therefore an independent, separately-committed transaction. The dead-stock branch issues three of them in sequence:
-
-1. `DELETE FROM dead_stock WHERE ... store_id = storeId` (commits)
-2. `INSERT INTO dead_stock (...)` (separate transaction)
-3. `INSERT INTO dead_stock_snapshots (...)` (separate transaction)
-
-If step 2 rejects (the upload test `"records NO snapshot when the dead_stock INSERT rejects"` exercises exactly this), the handler 500s — but step 1 has **already committed**. The store's previous dead-stock rows are permanently gone, and no new rows replace them. The org's dead-stock data for that store is left empty. The same hazard exists in the ROU branch (DELETE rou_data at line 147 commits before the INSERT at 158).
-
-The phase comment at lines 251-252 claims "a failed upload (which 500s above) records no false trend/MoM history" — true for the *snapshot*, but it overlooks that the *destructive DELETE* is already durable. This is a data-loss path, not merely a missing-history one.
-
-**Fix:** Make delete-and-replace atomic within a single transaction. Either fold the DELETE and INSERT (and snapshot) into one `withOrgContext` callback that returns the array of statements:
-```ts
-await withOrgContext<void>(dbUrl, orgId, (tx) => [
-  tx`DELETE FROM dead_stock WHERE org_id = ${orgId} AND store_id = ${storeId}`,
-  tx`INSERT INTO dead_stock (...) SELECT ...`,
-  tx`INSERT INTO dead_stock_snapshots (...) VALUES (...)`,
-]);
-```
-or extend `withOrgContext` to accept a multi-statement batch so the delete + replace commit together. (This requires verifying the NEON HTTP transaction API returns the array of results; the current signature returns only `results[1]`.)
-
-## Warnings
-
-### WR-01: NaN `soh` is inserted verbatim into `dead_stock.soh`, then aggregated by the scorecard
-
-**File:** `apps/worker/src/routes/upload.ts:224, 242-243`
-**Issue:** The parser returns `soh: NaN` for non-numeric/blank SOH cells (`apps/worker/src/lib/parser.ts:300-301`, documented "NaN if non-numeric"). The snapshot math correctly excludes NaN (`validSoh = !Number.isNaN(row.soh)`, line 210), but the `dead_stock` INSERT maps `sohs = rows.map((r) => r.soh)` with **no NaN guard** and casts to `float8[]`. A NaN SOH is written to the table as `NaN` (Postgres `double precision` accepts `'NaN'`). Scorecard Q1/Q2 then compute `SUM(d.cost_ex * d.soh)` — any NaN factor makes the entire group's `value` NaN, which propagates as `value: NaN` in `topSkus`/`topDepartments` and renders as `NaN` currency in the UI. The `cost_ex` column already normalizes NaN → NULL (lines 226-231); `soh` should get the same treatment.
-**Fix:** Coerce NaN soh to NULL the same way cost is handled:
-```ts
-const sohs: (number | null)[] = rows.map((r) => (Number.isNaN(r.soh) ? null : r.soh));
-```
-Apply identically to the ROU branch (line 155).
-
-### WR-02: Unguarded `created[0].id` can throw if INSERT ... RETURNING yields no row
-
-**File:** `apps/worker/src/routes/upload.ts:119`
-**Issue:** `storeId = created[0].id;` assumes the store INSERT always returns exactly one row. If the RETURNING result is empty (e.g. a future `ON CONFLICT DO NOTHING` is added, or the driver returns `[]` under an edge condition), `created[0]` is `undefined` and `.id` throws a TypeError caught only by the outer catch as a generic 500. Same pattern is safe for `existing[0]` because it is guarded by `existing.length > 0`, but `created[0]` is not.
-**Fix:**
-```ts
-if (!created[0]?.id) {
-  return c.json({ error: 'Upload failed — could not create store. Please try again.' }, 500);
-}
-storeId = created[0].id;
-```
-
-### WR-03: `monthlyTrend[].month` serialization is untested and driver-dependent
-
-**File:** `apps/worker/src/routes/scorecard.ts:148`; `apps/worker/src/__tests__/scorecard.test.ts:74-77`
-**Issue:** Q3 selects `date_trunc('month', snapshot_date) AS month`. The route passes `r.month` straight through (`month: r.month`). Whether the NEON HTTP driver returns this as an ISO string or a JS `Date` is not verified anywhere — the test feeds pre-baked ISO strings (`"2026-05-01T00:00:00.000Z"`) into the mock, so it asserts the mapping but never the real driver shape. The frontend does `new Date(val)` in the X-axis/tooltip formatters (`DeadStockScorecard.tsx:151,169`); if the driver returns a `Date`, `c.json` serializes it to ISO and the frontend still works, but if it returns a non-ISO string the axis silently renders `Invalid Date`. This is a latent contract gap masked by the mock.
-**Fix:** Normalize explicitly in the route so the contract is independent of driver behaviour:
-```ts
-monthlyTrend: q3.map((r) => ({
-  month: new Date(r.month as string | Date).toISOString(),
-  totalValue: Number(r.total_value),
-})),
-```
-
-### WR-04: `useScorecard` runs an immediate fetch with no auth/token-readiness guard
-
-**File:** `apps/web/src/hooks/useScorecard.ts:41`
-**Issue:** `useEffect(() => { refetch(); }, [refetch])` fires on mount. `useFetch` presumably attaches the Clerk token, but if `refetch`'s identity is unstable (it depends on `fetchApi` from `useFetch` — verify that hook memoizes its return) this `useEffect` will re-run on every render, issuing a fetch loop. Confirm `useFetch` returns a stable (memoized) function; otherwise the dependency array `[refetch]` → `[fetchApi]` re-triggers indefinitely.
-**Fix:** Ensure `useFetch` wraps its returned function in `useCallback`/`useMemo`. If it cannot, change the effect to run once: `useEffect(() => { refetch(); }, [])` with an eslint-disable for exhaustive-deps, accepting the documented single-shot semantics.
-
-### WR-05: Scorecard error/loading states are silent-fail; no retry affordance is wired up
-
-**File:** `apps/web/src/components/DeadStockScorecard.tsx:43-49`; `apps/web/src/hooks/useScorecard.ts:43`
-**Issue:** The hook exposes `refetch`, but the component destructures only `{ scorecard, loading, error }` (line 30) and the error branch renders a static "Scorecard unavailable — please refresh or try again." with no button calling `refetch`. The user is told to refresh the whole page despite a retry function being available. Minor UX/robustness gap given the hook already supports it.
-**Fix:** Surface `refetch` in the error state as a retry button, or remove the unused `refetch` from the public surface if intentionally unused.
-
-## Info
-
-### IN-01: `pct` computed but the zero-`priorTotal` branch is unreachable when shown
-
-**File:** `apps/web/src/components/DeadStockScorecard.tsx:198`
-**Issue:** `const pct = mom.priorTotal !== 0 ? (delta / mom.priorTotal) * 100 : 0;` guards division by zero, but the surrounding render only reaches this code when `hasPriorData` is true. If the backend ever returns `hasPriorData: true` with `priorTotal: 0`, the delta would display `(0.0%)` next to a real dollar change — confusing but harmless. Consider rendering the percentage only when `priorTotal > 0`.
-
-### IN-02: `firstStore`/key uses array index as part of React key
-
-**File:** `apps/web/src/components/DeadStockScorecard.tsx:89,115`
-**Issue:** Keys combine a natural id with the array index (`${item.storeName}-${item.sku}-${i}` and `${item.dept}-${i}`). The natural id (storeName+sku, dept) is already unique per the SQL `GROUP BY`, so appending `-${i}` is redundant and defeats stable reconciliation if order changes. Drop the `-${i}`.
-
-### IN-03: `console.error` in route handlers logs raw error objects
-
-**File:** `apps/worker/src/routes/scorecard.ts:157`; `apps/worker/src/routes/upload.ts:265,315`
-**Issue:** Handlers log `console.error('[scorecard] handler error:', err)`. The client response is correctly sanitized (static string, verified by the scorecard test at line 269), but raw DB errors land in Worker logs. This is acceptable for server-side observability; flagging only so the team confirms Worker logs are access-controlled and not shipped to the client.
-
-### IN-04: Snapshot `total_units` is `DOUBLE PRECISION` but represents a unit count
-
-**File:** `apps/worker/src/db/schema.sql:59`; `apps/worker/src/routes/upload.ts:212`
-**Issue:** `total_units DOUBLE PRECISION` accumulates `soh` which the parser stores as a float. Fractional or float-rounded unit totals are possible (e.g. summing many `0.1`-style values). Not a correctness bug given SOH can legitimately be fractional in FRED, but worth confirming the product intent — if units are meant to be whole, an `INTEGER`/`NUMERIC` column and rounding would be clearer.
+Three blockers are found: the migration dedup predicate joins on `snapshot_date` month rather than
+the freshly-backfilled `reporting_period` column, creating a scenario where the ADD CONSTRAINT
+step can fail if any row's `reporting_period` diverges from its `snapshot_date` month. A missing
+compound index on `(org_id, store_id, reporting_period, snapshot_date)` makes the DISTINCT ON
+queries in both Q3 and Q4 full scans that can time out and produce 500 errors instead of scorecard
+data. And `computeReportingPeriod` validation fires after two DB writes (org upsert + store
+upsert/insert) have already committed, so a rejected `reportingDate` can silently create a new
+store record as a side-effect of a 400 response.
 
 ---
 
-_Reviewed: 2026-06-08_
+## Critical Issues
+
+### CR-01: Migration dedup joins on `snapshot_date` month instead of `reporting_period` — ADD CONSTRAINT can fail
+
+**File:** `apps/worker/src/db/migrations/003-snapshot-reporting-period.sql:39-65`
+
+**Issue:** After the backfill at step 2 (line 26), `reporting_period` is set for every row.
+The UNIQUE constraint added in step 6 is on `(org_id, store_id, reporting_period)`. The dedup
+DELETE at lines 59–65 must remove all rows that violate that constraint — i.e., all but the
+latest row for each `(org_id, store_id, reporting_period)` tuple. Instead the DELETE joins on:
+
+```sql
+date_trunc('month', d.snapshot_date)::date = date_trunc('month', keep.snapshot_date)::date
+```
+
+This is the `snapshot_date` month, NOT the `reporting_period` column. These are equivalent only
+when `reporting_period` was always derived from `snapshot_date`. But as of Phase 19, users can
+supply a `reportingDate` different from the upload date — and even before Phase 19, if any row
+was manually corrected or imported with a `reporting_period` value that doesn't match its
+`snapshot_date` month, the DELETE predicate will fail to find and remove those duplicates.
+When `ADD CONSTRAINT` then runs in step 6, it hits those surviving duplicates and raises a
+unique-violation error, rolling back the entire transaction and leaving the table unmodified.
+
+The archive INSERT (lines 48–55) has the same predicate, so it also archives the wrong set.
+
+**Fix:** Replace the `snapshot_date`-based join in the losers count, the archive INSERT, and the
+DELETE with a join on the constraint column itself:
+
+```sql
+-- In the DO $$ losers count:
+SELECT count(*) INTO losers
+  FROM dead_stock_snapshots d
+  JOIN dead_stock_snapshots keep
+    ON d.org_id = keep.org_id
+   AND d.store_id = keep.store_id
+   AND d.reporting_period = keep.reporting_period
+  WHERE d.snapshot_date < keep.snapshot_date
+     OR (d.snapshot_date = keep.snapshot_date AND d.id < keep.id);
+
+-- Archive INSERT and DELETE — same join predicate change:
+JOIN dead_stock_snapshots keep
+  ON d.org_id = keep.org_id
+ AND d.store_id = keep.store_id
+ AND d.reporting_period = keep.reporting_period
+WHERE d.snapshot_date < keep.snapshot_date
+   OR (d.snapshot_date = keep.snapshot_date AND d.id < keep.id)
+```
+
+---
+
+### CR-02: Missing index on `reporting_period` — DISTINCT ON in Q3 and Q4 is a full org scan
+
+**File:** `apps/worker/src/db/schema.sql:99-101` / `apps/worker/src/db/migrations/003-snapshot-reporting-period.sql`
+
+**Issue:** The schema indexes `dead_stock_snapshots` on `(org_id)`, `(store_id)`, and
+`(snapshot_date)` individually. Both Q3 (`scorecard.ts:82-95`) and Q4 (`scorecard.ts:111-142`)
+use `DISTINCT ON (store_id, reporting_period) ORDER BY store_id, reporting_period, snapshot_date DESC`
+with a `WHERE org_id = ?` filter. Without a compound index covering
+`(org_id, store_id, reporting_period, snapshot_date)`, Postgres must read every snapshot row for
+the org, sort it in memory, and then deduplicate. For an org with many stores and months of
+history, this exceeds `work_mem` and spills to disk. Under Cloudflare Worker's CPU time budget
+this can produce a query timeout. A timeout propagates as a 500 error with the static message
+"Failed to load scorecard" — the scorecard silently fails to load rather than showing a partial
+result. This is a correctness risk (feature unavailability) rather than a performance preference.
+
+Neither migration 003 nor `schema.sql` adds this index.
+
+**Fix:** Add to `schema.sql` alongside the existing snapshot indexes, and add to migration 003
+before the COMMIT:
+
+```sql
+-- In schema.sql:
+CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_period
+  ON dead_stock_snapshots(org_id, store_id, reporting_period, snapshot_date DESC);
+
+-- In migration 003 before COMMIT:
+CREATE INDEX IF NOT EXISTS idx_dead_stock_snapshots_period
+  ON dead_stock_snapshots(org_id, store_id, reporting_period, snapshot_date DESC);
+```
+
+---
+
+### CR-03: `computeReportingPeriod` validation fires after two DB writes — invalid date creates a new store as a side-effect of a 400
+
+**File:** `apps/worker/src/routes/upload.ts:261-267`
+
+**Issue:** `reportingPeriod` is validated at line 261. By that point the following DB writes have
+already committed: the org upsert (line 143), the store SELECT (line 150), and — if the store did
+not yet exist — the store INSERT (lines 168–175). If a new-store upload carries an invalid
+`reportingDate` and a dead-stock file, the handler returns 400 but the store row created at line
+168 is permanent. On the next upload attempt the store exists (returning `existing[0]`) rather
+than being created, which is benign functionally but means:
+
+1. A 400 response has an observable DB side-effect (store creation).
+2. Any code that audits stores to infer "uploads attempted" will count this phantom store.
+3. The `store_number` from a rejected request is silently persisted.
+
+**Fix:** Move the `computeReportingPeriod` call and its null-check immediately after the file size
+checks and before any DB interaction (before line 143). Since `reportingDate` is only sent with a
+dead-stock file, gate the validation on `dsFile instanceof File`:
+
+```typescript
+// After size checks, before any withOrgContext calls:
+let reportingPeriodForSnapshot: string | null = null;
+if (dsFile instanceof File) {
+  reportingPeriodForSnapshot = computeReportingPeriod(reportingDateRaw);
+  if (reportingPeriodForSnapshot === null) {
+    return c.json(
+      { error: 'Reporting date is invalid or in the future. Use YYYY-MM or YYYY-MM-DD in the current month or earlier.', field: 'reportingDate' },
+      400,
+    );
+  }
+}
+```
+
+Then use `reportingPeriodForSnapshot` (non-null asserted) in the snapshot UPSERT instead of
+re-calling `computeReportingPeriod` at line 261.
+
+---
+
+## Warnings
+
+### WR-01: `snapshot-exists` effect depends on `fetchApi` which may be unstable — potential spurious repeated requests
+
+**File:** `apps/web/src/components/UploadModal.tsx:117-129`
+
+**Issue:** The `useEffect` at line 117 lists `fetchApi` in its dependency array (line 129). `fetchApi`
+comes from `useFetch()` at line 21. If `useFetch` returns a new function reference on every render
+(no `useCallback` memoization inside the hook), the effect re-fires on every render cycle while
+the modal is open with a DS file selected, even when no user-visible state has changed. The
+`cancelled` flag prevents stale state writes, but the GET `/api/snapshot-exists` requests are
+issued unnecessarily on every render.
+
+The ESLint suppression at line 128 (`// eslint-disable-next-line react-hooks/exhaustive-deps`)
+does not actually suppress anything here because `fetchApi` IS in the array — so the comment is
+misleading (see IN-03).
+
+**Fix:** Either ensure `useFetch` memoizes its return value with `useCallback`, or remove `fetchApi`
+from the dependency array (keeping the suppression comment to explain the omission):
+
+```typescript
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, [isOpen, store, dsFile, reportingMonth]);
+```
+
+---
+
+### WR-02: Non-atomic dead_stock replace + snapshot UPSERT — failed snapshot UPSERT leaves period missing from trend/MoM
+
+**File:** `apps/worker/src/routes/upload.ts:280-339`
+
+**Issue:** The code comment at lines 319–327 acknowledges the atomicity gap but understates the
+consequence for a first-time upload to a new `reporting_period`. After the dead_stock DELETE
+(line 280) and INSERT (line 299) commit successfully, if the snapshot UPSERT (line 328) fails
+(e.g., NEON transient error on a separate HTTP round-trip), the state is:
+
+- New dead-stock rows are live and served to Q1/Q2 (ranked lists).
+- No `dead_stock_snapshots` row exists for this `(org_id, store_id, reporting_period)`.
+- Q3 (trend) and Q4 (MoM) silently exclude this store for the period.
+
+The comment says "leaving this period's snapshot history stale (not falsely written)" — that is
+only true when a prior snapshot exists for the period. For a brand-new period the result is absence,
+not staleness: the store is invisible to all trend and MoM calculations until the user re-uploads.
+Since the user sees a 500 error (not a partial-success message), they may not know to re-upload.
+
+**Fix (immediate — improve the 500 message to guide recovery):**
+
+```typescript
+return c.json({
+  error: 'Upload failed — database error. Please try again. If this error persists, re-uploading the same file will restore the scorecard history for this period.',
+}, 500);
+```
+
+**Fix (correct — wrap in one transaction):** Extend `withOrgContext` to accept an array of query
+callbacks and issue them atomically, then wrap the DELETE, INSERT, and UPSERT into a single call.
+
+---
+
+### WR-03: `scorecard.ts` Q4 returns `currentTotal: 0` when no snapshots exist — indistinguishable from real $0 inventory
+
+**File:** `apps/worker/src/routes/scorecard.ts:164-167`
+
+**Issue:** When `dead_stock_snapshots` has no rows for the org, Q4 returns an empty set
+(`q4 = []`). Lines 165–167 apply:
+
+```typescript
+currentTotal: Number(q4[0]?.current_total ?? 0),
+priorTotal:   Number(q4[0]?.prior_total   ?? 0),
+hasPriorData: toBool(q4[0]?.has_prior_data),
+```
+
+`q4[0]` is `undefined`, so `currentTotal` and `priorTotal` are both `0` and `hasPriorData` is
+`false`. This is identical to a real org that has $0 of dead stock and no prior period. The
+frontend cannot distinguish "no data yet" from "genuinely zero inventory." If the MoM card renders
+"No change from prior month" for `hasPriorData: false`, that message is shown to a brand-new user
+with no uploads rather than a "no data yet" prompt.
+
+**Fix:** Add a `hasCurrentData` flag:
+
+```typescript
+mom: {
+  currentTotal:    Number(q4[0]?.current_total ?? 0),
+  priorTotal:      Number(q4[0]?.prior_total   ?? 0),
+  hasPriorData:    toBool(q4[0]?.has_prior_data),
+  hasCurrentData:  q4.length > 0,
+},
+```
+
+---
+
+### WR-04: `handleUpload` does not reset `uploadedCounts` at the start of a new attempt
+
+**File:** `apps/web/src/components/UploadModal.tsx:162-198`
+
+**Issue:** `setErrors({})` is called at line 164 when `handleUpload` begins, but
+`setUploadedCounts(null)` is not. After a successful upload, `uploadedCounts` is set (line 190)
+and the button row switches to "Done." If a user somehow triggers a second upload attempt before
+the DOM settles — or if future code removes the "Done"-only branch — stale row counts from the
+first upload would remain visible while the second upload is in progress.
+
+**Fix:**
+
+```typescript
+async function handleUpload() {
+  setIsUploading(true);
+  setErrors({});
+  setUploadedCounts(null);   // reset before new attempt
+  // ...
+}
+```
+
+---
+
+### WR-05: `schema.sql` RLS policy for `dead_stock_snapshots` is idempotency-guarded but all other table policies are not — re-run hazard
+
+**File:** `apps/worker/src/db/schema.sql:125-135`
+
+**Issue:** The `org_isolation` policy for `orgs`, `stores`, `rou_data`, and `dead_stock` is
+created with bare `CREATE POLICY` statements (lines 125–128). The same policy for
+`dead_stock_snapshots` was wrapped in a `DO $$ IF NOT EXISTS` guard when it was added in Phase 19
+(lines 129–135). The inconsistency means `schema.sql` cannot be safely re-run in full against an
+existing database — the bare `CREATE POLICY` statements will fail with "policy already exists" for
+all tables except `dead_stock_snapshots`. This undermines the file's usefulness as a reference
+schema for NEON branch setup.
+
+**Fix:** Either wrap all `CREATE POLICY` statements in `IF NOT EXISTS` guards for consistency and
+safe re-runs, or add a prominent comment at the top of `schema.sql` warning that it is run-once
+and must not be re-executed against an existing database.
+
+---
+
+## Info
+
+### IN-01: `computeReportingPeriod` instantiates `new Date()` up to three times — minor midnight-boundary inconsistency
+
+**File:** `apps/worker/src/routes/upload.ts:75-103`
+
+**Issue:** The function creates a fresh `new Date()` at line 75 (default branch), line 93 (future
+guard for YYYY-MM-DD), and line 98 (future guard for YYYY-MM). A request that arrives within a
+millisecond of UTC midnight could compare against two different UTC dates. The UTC normalization
+commentary (F12) correctly documents the concern for the output value, but does not address the
+multi-snapshot issue for the guard comparisons.
+
+**Fix:** Capture `new Date()` once at the top of the function and reuse it throughout:
+
+```typescript
+function computeReportingPeriod(raw: string | null): string | null {
+  const now = new Date();  // single snapshot for consistent comparison
+  // ...replace all other `new Date()` calls with `now`
+}
+```
+
+---
+
+### IN-02: Upload test future-date assertion hardcodes `calls.length === 2` — fragile to call-sequence changes
+
+**File:** `apps/worker/src/__tests__/upload.test.ts:572`
+
+**Issue:** `expect(calls.length).toBe(2)` asserts an exact internal call count (org upsert + store
+SELECT). The meaningful assertion — that no snapshot INSERT was issued — is already tested at lines
+569–571. The call-count assertion will spuriously fail if the handler call ordering changes (e.g.,
+if CR-03 is fixed and `reportingDate` is validated before any DB calls, reducing `calls.length`
+to 0).
+
+**Fix:** Remove line 572 or replace with a comment explaining the expected count is tied to current
+handler ordering.
+
+---
+
+### IN-03: ESLint suppression comment at `UploadModal.tsx:128` does not suppress anything — misleading
+
+**File:** `apps/web/src/components/UploadModal.tsx:128`
+
+**Issue:** `// eslint-disable-next-line react-hooks/exhaustive-deps` appears on the line before the
+closing of the `useEffect` dependency array. `react-hooks/exhaustive-deps` fires when a variable
+used inside the effect is MISSING from the array. Since `fetchApi` is currently listed in the
+array, the rule would not fire here regardless of the comment. The comment misleads future
+maintainers into thinking a known violation was intentionally suppressed, when no violation exists
+at that point.
+
+**Fix:** If `fetchApi` is intentionally included in the array (to react to hook reference changes),
+remove the suppression comment. If `fetchApi` is intentionally excluded to prevent spurious
+re-runs (see WR-01), remove `fetchApi` from the array and keep the comment to explain why:
+
+```typescript
+// fetchApi excluded: useFetch does not guarantee a stable reference; including it
+// would cause spurious snapshot-exists fetches on every render.
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, [isOpen, store, dsFile, reportingMonth]);
+```
+
+---
+
+_Reviewed: 2026-06-14T00:00:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
