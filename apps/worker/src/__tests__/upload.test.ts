@@ -555,9 +555,8 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
 
   it("rejects a future reportingDate with 400 and writes no snapshot", async () => {
     const app = buildApp();
-    const m = vi.mocked(withOrgContext);
-    m.mockResolvedValueOnce(undefined)               // org upsert
-     .mockResolvedValueOnce([{ id: "store-fut" }]);  // SELECT store found
+    // CR-03: reportingDate is validated BEFORE any DB write, so no withOrgContext call is made — an
+    // invalid date can never leave an orphan store/org. (No mock responses need to be queued.)
     const form = new FormData();
     form.append("storeName", "FutureStore");
     form.append("reportingDate", "2999-01-01");
@@ -569,14 +568,12 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const calls = vi.mocked(withOrgContext).mock.calls;
     const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
     expect(sawSnapshot).toBe(false);
-    expect(calls.length).toBe(2); // org upsert + store SELECT only; the handler 400s before any write
+    expect(calls.length).toBe(0); // CR-03: handler 400s before any DB write — no orphan store/org
   });
 
   it("rejects a calendar-invalid reportingDate (e.g. 2026-02-31) with 400 and writes no snapshot", async () => {
     const app = buildApp();
-    const m = vi.mocked(withOrgContext);
-    m.mockResolvedValueOnce(undefined)               // org upsert
-     .mockResolvedValueOnce([{ id: "store-inv" }]);  // SELECT store found
+    // CR-03: validated before any DB write — no withOrgContext call, no mock responses to queue.
     const form = new FormData();
     form.append("storeName", "InvalidDateStore");
     form.append("reportingDate", "2026-02-31");      // matches ^\d{4}-\d{2}-\d{2}$ but is not a real date
@@ -588,6 +585,7 @@ describe("POST /api/upload — dead_stock_snapshots (Phase 19)", () => {
     const calls = vi.mocked(withOrgContext).mock.calls;
     const sawSnapshot = calls.some((_call, i) => callSql(i).sql.includes("INSERT INTO dead_stock_snapshots"));
     expect(sawSnapshot).toBe(false);
+    expect(calls.length).toBe(0); // CR-03: no DB write before validation
   });
 });
 

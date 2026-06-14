@@ -138,6 +138,18 @@ uploadRoute.post('/upload', async (c) => {
       }
     }
 
+    // Phase 19 gap closure (CR-03 fix) — validate and compute the reporting period BEFORE any DB write.
+    // computeReportingPeriod(null) yields the current-period default; it returns null ONLY for a
+    // user-supplied malformed/invalid/future date. Validating here (ahead of the org/store upserts and
+    // ROU writes) guarantees a bad reportingDate can never leave an orphan store/org or ROU rows behind.
+    const reportingPeriod = computeReportingPeriod(reportingDateRaw);
+    if (reportingPeriod === null) {
+      return c.json(
+        { error: 'Reporting date is invalid or in the future. Use YYYY-MM or YYYY-MM-DD in the current month or earlier.', field: 'reportingDate' },
+        400,
+      );
+    }
+
     // Ensure org row exists (FK: stores → orgs)
     const dbUrl = c.env.DATABASE_URL;
     await withOrgContext<void>(
@@ -257,16 +269,8 @@ uploadRoute.post('/upload', async (c) => {
         }
       }
 
-      // Phase 19 gap closure — validate and compute the reporting period before any DB writes.
-      const reportingPeriod = computeReportingPeriod(reportingDateRaw);
-      if (reportingPeriod === null) {
-        return c.json(
-          { error: 'Reporting date is invalid or in the future. Use YYYY-MM or YYYY-MM-DD in the current month or earlier.', field: 'reportingDate' },
-          400,
-        );
-      }
-
       // Phase 19 — D-02: compute snapshot totals from the INCOMING rows.
+      // (reportingPeriod was validated/computed before any DB write — see CR-03 fix above.)
       // Mirror the null logic from the cost coercion below: costEx valid when not NaN and >= 0.
       let snapshotValue = 0;
       let snapshotUnits = 0;
