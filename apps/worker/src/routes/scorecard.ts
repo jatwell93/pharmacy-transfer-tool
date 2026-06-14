@@ -69,8 +69,9 @@ scorecardRoute.get('/scorecard', async (c) => {
       `,
     );
 
-    // Query 3 — Monthly trend (SCORE-03, D-05). Keeps the latest snapshot per store per
-    // calendar month (Pitfall 5), then sums across stores per month.
+    // Query 3 — Monthly trend (SCORE-03, D-05). Phase 19 gap closure: buckets by the canonical
+    // reporting_period column (NOT upload time), so backfilled historical uploads land in their
+    // reporting month. Keeps the latest snapshot per store per period, then sums across stores.
     const q3 = await withOrgContext<Array<{
       month: string;
       total_value: number;
@@ -78,23 +79,28 @@ scorecardRoute.get('/scorecard', async (c) => {
       dbUrl,
       orgId,
       (tx) => tx`
-        WITH latest_per_store_month AS (
-          SELECT DISTINCT ON (store_id, date_trunc('month', snapshot_date))
+        WITH latest_per_store_period AS (
+          SELECT DISTINCT ON (store_id, reporting_period)
             store_id,
-            date_trunc('month', snapshot_date) AS month,
+            reporting_period AS month,
             total_value
           FROM dead_stock_snapshots
           WHERE org_id = ${orgId}
-          ORDER BY store_id, date_trunc('month', snapshot_date), snapshot_date DESC
+          ORDER BY store_id, reporting_period, snapshot_date DESC
         )
         SELECT month, SUM(total_value) AS total_value
-        FROM latest_per_store_month
+        FROM latest_per_store_period
         GROUP BY month
         ORDER BY month ASC
       `,
     );
 
-    // Query 4 — Rolling-30 MoM (SCORE-04, D-12 rolling 30 vs prior 30, D-15 average-of-snapshots per store then sum).
+    // Query 4 — MoM (SCORE-04, D-12). Phase 19 gap closure (F1): windows are defined by reporting_period,
+    // NOT upload time. CURRENT = the latest reporting_period present; PRIOR = the reporting_period
+    // immediately before it. Latest snapshot per store via reporting_period DESC, snapshot_date DESC
+    // (snapshot_date only tie-breaks the SAME period = last-upload-wins). Supersedes the snapshot_date /
+    // AVG-of-snapshots method so a backfilled prior month lands in the prior window and a late-uploaded
+    // historical month can never supersede the current period.
     const q4 = await withOrgContext<Array<{
       current_total: number;
       prior_total: number;
@@ -103,24 +109,33 @@ scorecardRoute.get('/scorecard', async (c) => {
       dbUrl,
       orgId,
       (tx) => tx`
-        WITH current_window AS (
-          SELECT store_id, AVG(total_value) AS avg_value
+        WITH periods AS (
+          SELECT reporting_period,
+                 ROW_NUMBER() OVER (ORDER BY reporting_period DESC) AS rn
+          FROM (
+            SELECT DISTINCT reporting_period
+            FROM dead_stock_snapshots
+            WHERE org_id = ${orgId}
+          ) p
+        ),
+        cur_period AS (SELECT reporting_period FROM periods WHERE rn = 1),
+        prior_period AS (SELECT reporting_period FROM periods WHERE rn = 2),
+        current_window AS (
+          SELECT DISTINCT ON (store_id) store_id, total_value
           FROM dead_stock_snapshots
-          WHERE org_id = ${orgId} AND snapshot_date >= NOW() - INTERVAL '30 days'
-          GROUP BY store_id
+          WHERE org_id = ${orgId} AND reporting_period = (SELECT reporting_period FROM cur_period)
+          ORDER BY store_id, reporting_period DESC, snapshot_date DESC
         ),
         prior_window AS (
-          SELECT store_id, AVG(total_value) AS avg_value
+          SELECT DISTINCT ON (store_id) store_id, total_value
           FROM dead_stock_snapshots
-          WHERE org_id = ${orgId}
-            AND snapshot_date >= NOW() - INTERVAL '60 days'
-            AND snapshot_date < NOW() - INTERVAL '30 days'
-          GROUP BY store_id
+          WHERE org_id = ${orgId} AND reporting_period = (SELECT reporting_period FROM prior_period)
+          ORDER BY store_id, reporting_period DESC, snapshot_date DESC
         )
         SELECT
-          COALESCE(SUM(c.avg_value), 0) AS current_total,
-          COALESCE(SUM(p.avg_value), 0) AS prior_total,
-          (COUNT(p.store_id) > 0)       AS has_prior_data
+          COALESCE(SUM(c.total_value), 0)        AS current_total,
+          COALESCE(SUM(p.total_value), 0)        AS prior_total,
+          (EXISTS (SELECT 1 FROM prior_period))  AS has_prior_data
         FROM current_window c
         FULL OUTER JOIN prior_window p USING (store_id)
       `,
