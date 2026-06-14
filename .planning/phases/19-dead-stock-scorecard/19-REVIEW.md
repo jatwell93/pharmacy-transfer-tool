@@ -17,10 +17,22 @@ findings:
   warning: 5
   info: 3
   total: 11
-status: issues_found
+status: resolved
+resolution:
+  date: 2026-06-14
+  blockers_fixed: [CR-01, CR-02, CR-03]
+  commits:
+    - "e0c1aaa fix(19): validate reportingDate before any DB write (CR-03)"
+    - "1babbff fix(19): dedup migration by reporting_period + add scorecard index (CR-01, CR-02)"
+  also_addressed: [IN-02]
+  live_followup: "CR-02 index requires re-running migration 003 (idempotent) in NEON as neondb_owner to create idx_dead_stock_snapshots_period; CR-03 ships with the next worker deploy."
+  deferred: "WR-01..WR-05, IN-01, IN-03 — minor, not blocking; candidates for backlog."
 ---
 
 # Phase 19 Gap-Closure: Code Review Report
+
+> **Resolution (2026-06-14):** All 3 blockers fixed (commits e0c1aaa, 1babbff); IN-02 also addressed.
+> Live follow-up: re-run migration 003 in NEON to create the CR-02 index. Warnings deferred to backlog.
 
 **Reviewed:** 2026-06-14T00:00:00Z
 **Depth:** standard
