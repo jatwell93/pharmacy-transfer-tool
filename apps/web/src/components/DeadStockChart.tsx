@@ -95,9 +95,9 @@ export function DeadStockChart({ stores }: DeadStockChartProps) {
             label={renderLabel}
             isAnimationActive={false}
           >
-            {data.map((_entry, index) => (
+            {data.map((entry, index) => (
               <Cell
-                key={`cell-${index}`}
+                key={entry.name}
                 fill={CHART_COLOURS[index % CHART_COLOURS.length]}
               />
             ))}

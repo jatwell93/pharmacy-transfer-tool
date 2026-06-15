@@ -105,7 +105,12 @@ export default function UploadPage() {
         >
           Dead Stock by Store
         </h2>
-        {summaryLoading ? (
+        {/* Spinner only on the INITIAL load (summary === null). On post-upload
+            refetches the chart stays mounted and updates in place — unmounting it
+            here would tear down/rebuild the recharts ResponsiveContainer, which
+            briefly remeasures at width 0 and paints a degenerate pie (the store-count
+            flicker observed in Phase 19 UAT). */}
+        {summary === null && summaryLoading ? (
           <div className="min-h-[300px] flex items-center justify-center">
             <Loader2 className="animate-spin text-[var(--color-teal)]" size={24} aria-label="Loading chart data" />
           </div>

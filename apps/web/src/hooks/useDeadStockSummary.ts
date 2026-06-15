@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useFetch } from './useFetch';
 
 // Response shape from GET /api/dead-stock-summary (Worker route)
@@ -26,19 +26,26 @@ export function useDeadStockSummary() {
   const [summary, setSummary] = useState<DeadStockSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Monotonic request id: only the most recently issued fetch may write state.
+  // Guards against out-of-order responses (StrictMode double-invoke, rapid
+  // post-upload refetches) silently clobbering fresh data with stale data.
+  const requestIdRef = useRef(0);
 
   const refetch = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await fetchApi('/api/dead-stock-summary');
       if (!res.ok) throw new Error('Failed to load dead stock summary');
       const data = (await res.json()) as DeadStockSummary;
+      if (requestId !== requestIdRef.current) return; // a newer refetch superseded this one
       setSummary(data);
     } catch (e) {
+      if (requestId !== requestIdRef.current) return;
       setError(e instanceof Error ? e.message : 'Could not reach the server. Check your connection and try again.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [fetchApi]);
 
