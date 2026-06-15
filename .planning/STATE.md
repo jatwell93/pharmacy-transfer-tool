@@ -146,6 +146,7 @@ Recent decisions affecting current work:
 ### Pending Todos
 
 - (none — NP-1 and NP-2 resolved 2026-05-13)
+- 2026-06-16: completed `pie-chart-store-count-flicker` (fixed — chart stays mounted across refetches; browser-verified) and `apply-cr02-index-migration-003-rerun` (migration 003 applied to live NEON, index confirmed; worker redeployed)
 
 ### Blockers/Concerns
 
