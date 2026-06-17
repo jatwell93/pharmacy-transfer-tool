@@ -11,6 +11,11 @@ import { withOrgContext } from '../db/client';
 
 const summaryRoute = new Hono<{ Bindings: Env; Variables: Variables }>();
 
+// Explicit boolean parser — the NEON HTTP driver may serialize SQL booleans as the
+// strings "true"/"false". Boolean("false") is truthy, so the built-in coercion would make
+// hasCostData always true. Parse explicitly (matches scorecard.ts / upload.ts pattern).
+const toBool = (v: unknown) => v === true || v === 'true';
+
 summaryRoute.get('/dead-stock-summary', async (c) => {
   try {
     const orgId = c.get('orgId');
@@ -24,7 +29,7 @@ summaryRoute.get('/dead-stock-summary', async (c) => {
       name: string;
       total_units: number;
       total_value: number;
-      has_cost_data: boolean;
+      has_cost_data: boolean | string;
     }>>(
       dbUrl,
       orgId,
@@ -49,7 +54,7 @@ summaryRoute.get('/dead-stock-summary', async (c) => {
         name: r.name,
         totalUnits: Number(r.total_units),
         totalValue: Number(r.total_value),
-        hasCostData: Boolean(r.has_cost_data),
+        hasCostData: toBool(r.has_cost_data),
       })),
     });
   } catch (err) {
