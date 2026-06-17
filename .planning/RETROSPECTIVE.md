@@ -50,16 +50,60 @@
 
 ---
 
+## Milestone: v1.2 — Insights & Listings
+
+**Shipped:** 2026-06-17
+**Phases:** 4 (16–19) | **Plans:** 16 | **Tasks:** 31
+
+### What Was Built
+
+- Phase 16: Department + Ranged columns threaded through the full stack (parser → schema → upload UNNEST → matcher → match SELECT → 11-column MatchPage table)
+- Phase 17: Four-way result filters (ranged, department multi-select, store, min transfer value) + responsive table with sticky SKU/Description columns
+- Phase 18: Ethical Exchange export — unmatched-stock capture, reviewable candidate list, landscape PDF grouped by store with SKU + configurable discount/suggested-price, Free-tier teaser gated on `plan_tier` (delivered EE-01..09, exceeding the EE-01..04 contract)
+- Phase 19: Dead Stock Scorecard — top-5 SKUs/departments, all-time monthly trend from a new `dead_stock_snapshots` history table, rolling-30 MoM, all bucketed by `reporting_period` (not upload time) so backfilled uploads land in the right month
+
+### What Worked
+
+- **Independent integration audit as evidence:** the gsd-integration-checker verified all 15 requirements WIRED against live code, giving the milestone audit a strong second source beyond per-phase docs — it's what made retroactive verification trustworthy rather than circular.
+- **Verifier caught real nuances, didn't rubber-stamp:** retroactive VERIFICATION surfaced the EE-02 onChange fix and the EE-03 "units per pack can't be pre-filled (no FRED pack data)" spec-vs-data gap.
+- **`reporting_period` bucketing (F1 fix):** windowing the trend/MoM by a canonical period column instead of upload timestamp, with captured-SQL boundary tests, closed a subtle defect where same-day backfills collapsed into one bucket.
+- **`toBool` discipline:** the explicit `v === true || v === 'true'` parser (vs `Boolean()`) caught the NEON-string-"false" trap — and the same pattern flagged the W1 bug in dead-stock-summary at audit time.
+
+### What Was Inefficient
+
+- **Phases 17 & 18 shipped without VERIFICATION.md or VALIDATION.md** — both passed UAT but skipped the verification artifacts, leaving 9 requirements "orphaned" at milestone audit. Required retroactive verify + validate at close (this session). Higher-cost version of v1.1's deferred-docs lesson.
+- **The v1.1 stale-checkbox lesson recurred** — REQUIREMENTS.md traceability sat entirely at "Pending/TBD" despite full delivery. The v1.1 retro explicitly called this out; it wasn't institutionalized into the per-plan completion step.
+- **Manual NEON migrations drift from code** — the CR-02 index lived in schema.sql + migration 003 but not in live NEON until a hand re-run (caught only because Phase 19 verification flagged it). No automated migration runner.
+- **Empty SUMMARY one-liners** (plans 19-06/07/09) produced placeholder "One-liner:" noise in the auto-generated MILESTONES entry, needing manual cleanup.
+
+### Patterns Established
+
+- **Stale-while-revalidate for data views:** keep a chart/component mounted across refetches; don't collapse to a loading state and remount a layout-sensitive library (recharts pie flicker fix).
+- **Snapshot-on-upsert history:** `INSERT ... ON CONFLICT (org, store, reporting_period) DO UPDATE` gives latest-wins history without a cron — derive trends from upload data.
+- **Hybrid Nyquist validation:** automate the logic (price calc, plan-tier gate), record CSS layout + PDF visuals as manual-only anchored to UAT — an honest `nyquist_compliant: false` beats a brittle green.
+
+### Key Lessons
+
+- **Generate VERIFICATION.md + VALIDATION.md at phase close, every phase** — not at milestone close. Backfilling 2 phases retroactively cost a full session; doing it inline is minutes.
+- **Add requirement-checkbox + traceability updates to the per-plan completion checklist** — this is the second milestone burned by the same omission.
+- **Treat live DB schema as code that can drift** — a migration in the repo is not a migration in NEON; verify the live object exists, don't assume the file ran.
+
+### Cost Observations
+
+- Model mix: closeout session on Claude Opus 4.8 (orchestration) with Sonnet subagents (integration checker, nyquist auditor, 2× verifiers)
+- Notable: the milestone *delivery* (phases 16–19) spanned May–June; the milestone *closeout* (audit → validate → verify → tidy → archive) was a single focused session and surfaced more process debt than code debt.
+
+---
+
 ## Cross-Milestone Trends
 
-| Metric | v1.0 | v1.1 |
-|--------|------|------|
-| Phases | 10 | 5 |
-| Plans | 18 | 8 |
-| Requirements | 26 | 16 |
-| Timeline | ~16 days | 28 days |
-| Test suite growth | 89 tests | 109+ tests |
-| UAT | Informal | Formal (9/9 Phase 15) |
-| Docs tech debt at close | High (gap closure phases 7–9) | Low (stale checkboxes only) |
+| Metric | v1.0 | v1.1 | v1.2 |
+|--------|------|------|------|
+| Phases | 10 | 5 | 4 |
+| Plans | 18 | 8 | 16 |
+| Requirements | 26 | 16 | 15 (+5 beyond scope) |
+| Test suite growth | 89 tests | 109+ tests | 166 worker + 24 web |
+| UAT | Informal | Formal (9/9 Phase 15) | Formal (17: 11/11, 18, 19) |
+| Docs tech debt at close | High (gap closure phases 7–9) | Low (stale checkboxes only) | Medium (2 phases missing VERIFICATION + VALIDATION; backfilled) |
 
-**Trend:** Phase count and complexity per phase increasing as the platform matures. v1.1 phases were deeper (billing, charts) vs v1.0 phases (infrastructure, algorithm). UAT formality improved significantly.
+**Trend:** Code quality and test depth keep climbing (190 total tests), but **verification-artifact discipline regressed in v1.2** — phases shipped on UAT alone and skipped formal VERIFICATION/VALIDATION, and the v1.1 stale-traceability lesson recurred. The actionable fix for v1.3 is process, not code: enforce per-phase verification + checkbox updates at plan close so milestone audits start green.
