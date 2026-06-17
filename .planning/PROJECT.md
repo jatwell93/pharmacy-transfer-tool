@@ -8,21 +8,26 @@ A dead-stock matching tool for Australian pharmacy groups. Pharmacy managers upl
 
 A pharmacy manager uploads all store reports and instantly sees exactly which stores should exchange dead stock — with a months-cover cap so receiving stores never become overstocked.
 
-## Current Milestone: v1.2 — Insights & Listings
+## Current State: v1.2 SHIPPED ✅
 
-**Goal:** Give pharmacy managers richer visibility into their dead stock position and a path to recover value externally.
-
-**Target features:**
-- Table enhancements: department + ranged columns from FRED export, responsive layout, 4-way filters (ranged, department, store, min transfer value)
-- Ethical Exchange export (Pro only): unmatched dead stock → printable PDF listing for ethicalexchange.com.au
-- Dead stock scorecard: top 5 items, top 5 departments, all-time trend derived from existing upload data
-
-## Previous State: v1.1 SHIPPED ✅
-
-**Shipped:** 2026-05-13
+**Shipped:** 2026-06-17
 **Stack:** Cloudflare Workers (Node/TypeScript) + Pages (React/Vite) + NEON Postgres + Clerk auth + Stripe billing
-**Test coverage:** 109+ Worker tests passing; web Vitest suite (9 tests) for billing/modal components
+**Test coverage:** 166 Worker tests + 24 web Vitest tests passing; all 4 phases verified (VERIFICATION + VALIDATION), milestone audit passed (15/15 requirements)
 
+**New in v1.2:**
+- Department + Ranged columns parsed from FRED export and surfaced in the 11-column match results table
+- Four-way result filters (ranged toggle, department multi-select, source/destination store, min transfer value) + responsive/tablet layout with sticky SKU/Description columns
+- Ethical Exchange export (Pro): unmatched dead stock auto-flagged → reviewable candidate list → landscape PDF grouped by store with SKU + configurable discount/suggested-price columns; Free-tier teaser with upgrade CTA
+- Dead Stock Scorecard (Dashboard): top-5 SKUs, top-5 departments, all-time monthly trend (from a new `dead_stock_snapshots` history table bucketed by reporting period), and rolling-30-day MoM comparison
+
+## Next Milestone: v1.3 — TBD
+
+Not yet defined. Run `/gsd-new-milestone` to scope it. Candidate themes carried forward in **Deferred** below.
+
+<details>
+<summary>Previous State: v1.1 SHIPPED ✅ (2026-05-13)</summary>
+
+**Stack:** Cloudflare Workers + Pages + NEON + Clerk + Stripe
 **What's live:**
 - Multi-store FRED CSV/XLSX upload (ROU + dead stock) with SheetJS parsing and NEON persistence
 - Dead stock matching algorithm with months-cover cap, sell-through filter, ranged-first sort
@@ -32,6 +37,8 @@ A pharmacy manager uploads all store reports and instantly sees exactly which st
 - 3-tier billing: Free (1 match/mo, 3 stores), Pro ($10/mo AUD, 10 matches/mo, 10 stores), Enterprise ($100/mo AUD, unlimited)
 - Stripe Checkout + in-place upgrade + Customer Portal + synchronous checkout confirmation + webhook idempotency
 - PharmIQ brand (teal #0F766E / amber #D97706 / navy #0F172A, Space Grotesk + Inter) with dark mode
+
+</details>
 
 ## Requirements
 
@@ -51,22 +58,20 @@ A pharmacy manager uploads all store reports and instantly sees exactly which st
 - ✓ COST-01..05: Cost Ex column parsing, per-store dollar values, SOH % report with benchmarks, recoverable value KPI — v1.1
 - ✓ BILLING-05..12: 3-tier billing (Free/Pro/Enterprise), server-side enforcement, Stripe multi-price checkout, synchronous confirmation, webhook idempotency, BillingPage — v1.1
 
-### Active (v1.2)
+### Validated — v1.2
 
-- [ ] TABLE-01: Department column parsed from FRED export and shown in match results
-- [ ] TABLE-02: Ranged column shown in match results table
-- [ ] TABLE-03: Responsive/tablet layout for match results table
-- [ ] TABLE-04: Ranged/non-ranged filter toggle (refine existing)
-- [ ] TABLE-05: Department multi-select filter
-- [ ] TABLE-06: Store filter (from/to)
-- [ ] TABLE-07: Min transfer value ($) filter
-- [ ] EE-01: Unmatched dead stock items auto-selected as Ethical Exchange candidates (Pro only)
-- [ ] EE-02: User reviews and confirms EE candidate selection (Pro only)
-- [ ] EE-03: Printable PDF listing generated with FRED-known fields (Pro only)
-- [ ] SCORE-01: Top 5 dead stock items by value shown in scorecard panel
-- [ ] SCORE-02: Top 5 departments by dead stock value shown in scorecard panel
-- [ ] SCORE-03: All-time trend chart derived from dead_stock upload timestamps
-- [ ] SCORE-04: Month-over-month dead stock value comparison
+- ✓ TABLE-01..02: Department + Ranged columns parsed from FRED export, shown in match results — v1.2
+- ✓ TABLE-03: Responsive/tablet match table with sticky SKU/Description columns — v1.2
+- ✓ TABLE-04..07: Ranged toggle, department multi-select, store filter, min transfer value filter — v1.2
+- ✓ EE-01..04: Unmatched auto-flagged, reviewable candidates, pre-filled PDF listing, Free-tier teaser (Pro-gated) — v1.2
+- ✓ EE-05..09 (beyond original scope): SKU column, configurable discount/suggested-price, landscape A4, group-by-store, per-store sub-headings — v1.2
+- ✓ SCORE-01..02: Top-5 dead stock SKUs + top-5 departments by value — v1.2
+- ✓ SCORE-03: All-time monthly trend from `dead_stock_snapshots` history (bucketed by reporting period) — v1.2
+- ✓ SCORE-04: Rolling 30-day vs prior 30-day MoM comparison — v1.2
+
+### Active (v1.3)
+
+- (none yet — define via `/gsd-new-milestone`)
 
 ### Deferred (post v1.2)
 
@@ -94,9 +99,11 @@ A pharmacy manager uploads all store reports and instantly sees exactly which st
 
 **Related product**: A companion app (use-by dates tracker) already deployed on Cloudflare Pages + Workers + NEON + Clerk. Stock transfer tool shares the same design system and auth provider.
 
-**Known issues / tech debt from v1.1:**
-- Phase 11 and Phase 15 VERIFICATION.md files missing (documentation artifacts; UAT and SUMMARY provide evidence)
-- All 5 v1.1 VALIDATION.md files in `status: draft` (Nyquist task-level marking not done; no functional impact)
+**Known issues / tech debt:**
+- v1.2 carries 3 pre-accepted Phase-19 backlog items (IN-01 `new Date()` called 3x; IN-03 misleading eslint-disable comment; WR-02 non-atomic dead_stock replace + snapshot UPSERT — self-heals on re-upload). All Info/Warning; none block a flow.
+- EE-03 nuance: FRED export carries no pack-size data, so "units per pack" is a manual PDF fill-in field (not pre-filled); suggested-price is pre-filled instead.
+- v1.1 legacy: Phase 11/15 VERIFICATION.md still absent (UAT + SUMMARY provide evidence); v1.1 VALIDATION.md files in `status: draft`. (v1.2 phases 16–19 all have passing VERIFICATION.md + VALIDATION.md as of 2026-06-17.)
+- Manual ops: NEON DDL migrations are run by hand as `neondb_owner` (no automated migration runner) — migration 003 applied 2026-06-15.
 
 ## Constraints
 
@@ -119,9 +126,14 @@ A pharmacy manager uploads all store reports and instantly sees exactly which st
 | Preserve FRED export format support | Users already know how to export; no workflow change needed | ✓ v1.0 |
 | `hasCostData` as explicit COST-04 signal (not `totalValue === 0`) | Store can have `totalValue === 0` with zero-cost items; `hasCostData` is unambiguous | ✓ Phase 12 |
 | Synchronous checkout confirmation (`GET /billing/checkout-session/:sessionId`) | Webhook arrives 1–5s after redirect; synchronous fetch prevents race condition on upgrade | ✓ Phase 15 |
+| New `dead_stock_snapshots` history table (supersedes "no new table") | upload.ts delete-and-replaces `dead_stock` per upload, leaving no history to derive a trend from (D-01) | ✓ Phase 19 |
+| Snapshots keyed by `reporting_period` (not upload time), latest-upload-wins UPSERT | Backfilled historical uploads must bucket into the correct month for the trend + MoM windows (F1) | ✓ Phase 19 |
+| Explicit `toBool` parser everywhere (never `Boolean()`) | NEON HTTP driver serializes SQL `false` as the string `"false"`, which `Boolean()` reads as truthy | ✓ Phase 19 + W1 fix |
+| Ethical Exchange gated on `usage.plan_tier` (Pro/Enterprise) | Pro-only feature with Free-tier teaser as upsell surface | ✓ Phase 18 |
+| Stale-while-revalidate for the upload pie chart | Unmounting recharts on every refetch remeasured at width 0 and rendered a degenerate pie (flicker) | ✓ 2026-06-16 fix |
 
 ---
-*Last updated: 2026-05-13 — v1.1 milestone archived. All 42 requirements across v1.0 and v1.1 complete.*
+*Last updated: 2026-06-17 — v1.2 milestone archived. All requirements across v1.0, v1.1, and v1.2 complete.*
 
 ## Evolution
 

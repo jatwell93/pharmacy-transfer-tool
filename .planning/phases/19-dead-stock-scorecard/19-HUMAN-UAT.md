@@ -1,15 +1,15 @@
 ---
-status: partial
+status: complete
 phase: 19-dead-stock-scorecard
 source: [19-VERIFICATION.md]
 started: 2026-06-14
-updated: 2026-06-14
+updated: 2026-06-17
 ---
 
 ## Current Test
 
-Functional UAT confirmed live during the 19-09 human-verify checkpoint (user typed "verified").
-One ops follow-up remains pending (CR-02 index — tracked as a todo).
+[testing complete] — functional UAT confirmed live during the 19-09 human-verify checkpoint
+(user typed "verified"); the CR-02 index ops follow-up was applied to NEON 2026-06-15 (user-confirmed).
 
 ## Tests
 
@@ -31,17 +31,17 @@ result: passed (user-confirmed 2026-06-14)
 
 ### 5. CR-02 index present in NEON (re-run migration 003)
 expected: SELECT indexname FROM pg_indexes WHERE tablename='dead_stock_snapshots' AND indexname='idx_dead_stock_snapshots_period' returns one row
-result: pending — see .planning/todos/pending/apply-cr02-index-migration-003-rerun.md
+result: passed (migration 003 re-run on live NEON 2026-06-15; index confirmed, worker redeployed — user-confirmed)
 
 ## Summary
 
 total: 5
-passed: 4
+passed: 5
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Gaps
 
-(none — item 5 is a non-goal-blocking perf/ops follow-up tracked as a todo)
+(none)

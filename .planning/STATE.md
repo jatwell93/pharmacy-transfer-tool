@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Insights & Listings
-status: milestone_complete
+status: Awaiting next milestone
 stopped_at: Phase 19 UI-SPEC approved
-last_updated: "2026-06-14T09:20:14.205Z"
-last_activity: 2026-06-14 -- Phase 19 execution started
+last_updated: "2026-06-17T02:15:52.297Z"
+last_activity: 2026-06-17 — Milestone v1.2 completed and archived
 progress:
   total_phases: 4
   completed_phases: 4
   total_plans: 16
-  completed_plans: 12
+  completed_plans: 16
   percent: 100
 ---
 
@@ -25,12 +25,10 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 ## Current Position
 
-Phase: 19
-Plan: Not started
-Status: Milestone complete
-Last activity: 2026-06-14
-
-Progress: [██████████] 100%
+Phase: Milestone v1.2 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-06-17 — Milestone v1.2 completed and archived
 
 ## v1.2 Phases
 
@@ -164,3 +162,7 @@ Recent decisions affecting current work:
 Last session: 2026-06-01T12:02:34.382Z
 Stopped at: Phase 19 UI-SPEC approved
 Resume file: .planning/phases/19-dead-stock-scorecard/19-UI-SPEC.md
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
