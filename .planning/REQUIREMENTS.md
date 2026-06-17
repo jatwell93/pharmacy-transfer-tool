@@ -8,20 +8,20 @@
 
 ## Category: Table Enhancements (Free)
 
-- [ ] **TABLE-01**: User can see a Department column in match results, populated from the FRED dead stock export
-- [ ] **TABLE-02**: User can see a Ranged column in match results (true/false), parsed from FRED export
-- [ ] **TABLE-03**: User can view the match results table on a tablet without horizontal scrolling or broken layout (responsive design)
-- [ ] **TABLE-04**: User can toggle the results table to show ranged items only or non-ranged items only
-- [ ] **TABLE-05**: User can filter match results by one or more departments using a multi-select filter
-- [ ] **TABLE-06**: User can filter match results by source store or destination store
-- [ ] **TABLE-07**: User can set a minimum transfer value ($) threshold to hide low-value rows
+- [x] **TABLE-01**: User can see a Department column in match results, populated from the FRED dead stock export
+- [x] **TABLE-02**: User can see a Ranged column in match results (true/false), parsed from FRED export
+- [x] **TABLE-03**: User can view the match results table on a tablet without horizontal scrolling or broken layout (responsive design)
+- [x] **TABLE-04**: User can toggle the results table to show ranged items only or non-ranged items only
+- [x] **TABLE-05**: User can filter match results by one or more departments using a multi-select filter
+- [x] **TABLE-06**: User can filter match results by source store or destination store
+- [x] **TABLE-07**: User can set a minimum transfer value ($) threshold to hide low-value rows
 
 ## Category: Ethical Exchange Export (Pro only)
 
 - [x] **EE-01**: User can see which dead stock items have no internal match (no store in the network can absorb them) and are flagged as Ethical Exchange candidates automatically
-- [ ] **EE-02**: User can review the auto-selected Ethical Exchange candidates and confirm or deselect individual items before export
-- [ ] **EE-03**: User can download a printable PDF listing for confirmed items, pre-filled with FRED-known fields (item name, units per pack, quantity to sell); user completes expiry date, price, state, and cold chain status manually before submitting to ethicalexchange.com.au
-- [ ] **EE-04**: Free-tier users see an Ethical Exchange teaser panel with an upgrade prompt (Pro required)
+- [x] **EE-02**: User can review the auto-selected Ethical Exchange candidates and confirm or deselect individual items before export
+- [x] **EE-03**: User can download a printable PDF listing for confirmed items, pre-filled with FRED-known fields (item name, quantity to sell, suggested price); user completes expiry date, units/pack, state, and cold chain status manually before submitting to ethicalexchange.com.au
+- [x] **EE-04**: Free-tier users see an Ethical Exchange teaser panel with an upgrade prompt (Pro required)
 
 ## Category: Dead Stock Scorecard (Free)
 
@@ -56,18 +56,20 @@
 
 | REQ-ID | Phase | Plans | Status |
 |--------|-------|-------|--------|
-| TABLE-01 | Phase 16 | TBD | Pending |
-| TABLE-02 | Phase 16 | TBD | Pending |
-| TABLE-03 | Phase 17 | TBD | Pending |
-| TABLE-04 | Phase 17 | TBD | Pending |
-| TABLE-05 | Phase 17 | TBD | Pending |
-| TABLE-06 | Phase 17 | TBD | Pending |
-| TABLE-07 | Phase 17 | TBD | Pending |
-| EE-01 | Phase 18 | TBD | Pending |
-| EE-02 | Phase 18 | TBD | Pending |
-| EE-03 | Phase 18 | TBD | Pending |
-| EE-04 | Phase 18 | TBD | Pending |
-| SCORE-01 | Phase 19 | TBD | Pending |
-| SCORE-02 | Phase 19 | TBD | Pending |
-| SCORE-03 | Phase 19 | TBD | Pending |
-| SCORE-04 | Phase 19 | TBD | Pending |
+| TABLE-01 | Phase 16 | 16-01, 16-02 | Satisfied (16-VERIFICATION) |
+| TABLE-02 | Phase 16 | 16-01, 16-02 | Satisfied (16-VERIFICATION) |
+| TABLE-03 | Phase 17 | 17-02 | Satisfied (17-VERIFICATION; manual-only per 17-VALIDATION) |
+| TABLE-04 | Phase 17 | 17-01 | Satisfied (17-VERIFICATION; manual-only per 17-VALIDATION) |
+| TABLE-05 | Phase 17 | 17-01 | Satisfied (17-VERIFICATION; manual-only per 17-VALIDATION) |
+| TABLE-06 | Phase 17 | 17-01 | Satisfied (17-VERIFICATION; manual-only per 17-VALIDATION) |
+| TABLE-07 | Phase 17 | 17-01 | Satisfied (17-VERIFICATION; manual-only per 17-VALIDATION) |
+| EE-01 | Phase 18 | 18-01, 18-02 | Satisfied (18-VERIFICATION; matcher.test.ts) |
+| EE-02 | Phase 18 | 18-02 | Satisfied (18-VERIFICATION; MatchPage.ee-gate.test) |
+| EE-03 | Phase 18 | 18-02, 18-03 | Satisfied (18-VERIFICATION; EthicalExchangePDF.test) |
+| EE-04 | Phase 18 | 18-02 | Satisfied (18-VERIFICATION; MatchPage.ee-gate.test) |
+| SCORE-01 | Phase 19 | 19-03, 19-04 | Satisfied (19-VERIFICATION) |
+| SCORE-02 | Phase 19 | 19-03, 19-04 | Satisfied (19-VERIFICATION) |
+| SCORE-03 | Phase 19 | 19-01, 19-02, 19-03, 19-06, 19-07, 19-08 | Satisfied (19-VERIFICATION) |
+| SCORE-04 | Phase 19 | 19-02, 19-03, 19-06, 19-07, 19-08 | Satisfied (19-VERIFICATION) |
+
+**Delivered beyond original scope (Phase 18, plans 18-02/18-03):** EE-05 (SKU column), EE-06 (configurable suggested-price/discount selector), EE-07 (landscape A4), EE-08 (group-by-source-store), EE-09 (per-store sub-headings). Present in live code + UAT-confirmed; not part of the original v1.2 EE-01..04 contract. Tracked here for traceability.
