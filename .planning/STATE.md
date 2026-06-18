@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-06-18T12:19:20.959Z"
 last_activity: 2026-06-18
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,19 +17,30 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-06-17)
+See: .planning/PROJECT.md (updated 2026-06-18)
 
 **Core value:** A pharmacy manager uploads all store reports and instantly sees exactly which stores should exchange dead stock — with a months-cover cap so receiving stores never become overstocked.
-**Current focus:** Planning v1.3 — run `/gsd-new-milestone` to scope the next milestone
+**Current focus:** v1.3 FRED API Integration — roadmap defined, ready to plan Phase 20
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: Phase 20 — FRED Connection + Encrypted Key Storage (not started)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-06-18 — Milestone v1.3 started
+Status: Roadmap complete — begin `/gsd-plan-phase 20`
+Last activity: 2026-06-18 — v1.3 roadmap created (4 phases, 14 requirements mapped)
 
-## v1.2 Phases
+Progress: ░░░░░░░░░░ 0% (0/4 phases)
+
+## v1.3 Phases
+
+| Phase | Name | Requirements | Status |
+|-------|------|--------------|--------|
+| 20 | FRED Connection + Encrypted Key Storage | FRED-01..04, FRED-13, FRED-14 | Not started |
+| 21 | FRED Client + Transform + ROU Derivation | FRED-05..08 | Not started |
+| 22 | Async Job Architecture | FRED-09, FRED-12 | Not started |
+| 23 | Sync UI + Tier Gating | FRED-10, FRED-11, FRED-13, FRED-14 | Not started |
+
+## v1.2 Phases (completed)
 
 | Phase | Name | Requirements | Status |
 |-------|------|--------------|--------|
@@ -134,20 +145,29 @@ Recent decisions affecting current work:
 - [Phase 18-03]: EE suggested price = cost × (1 − discount/100), a discounted offload price BELOW cost; header shows basis as "Suggested Price (X% off)" per UAT-6 "configurable % off cost"
 - [Phase 18-03]: EE PDF rows grouped by sourceStore (alpha-sorted) with teal sub-heading bands; groups use wrap={false} to avoid splitting a store across pages
 - [Phase 18-03]: discount selector (5/10/15/20/25%, default 20%) placed on its own row above the EE candidate table per user direction during execution
+- [v1.3 Roadmap]: FRED sync uses store-scoped DELETE (AND store_number = $store) not full-org DELETE — syncing one store must not wipe other stores' manually-uploaded data
+- [v1.3 Roadmap]: AES-256-GCM key encryption (Web Crypto) with KEK in FRED_ENCRYPTION_KEY Worker Secret — no plaintext period acceptable; must be provisioned before Phase 20 deploy
+- [v1.3 Roadmap]: Two-endpoint async pattern chosen (POST returns 202+jobId; GET processes one store per invocation) — Durable Objects, Queues, Workflows, and ctx.waitUntil() all rejected
+- [v1.3 Roadmap]: zod@^4.0.5 is the only new npm package — all other stack additions use existing Workers-native APIs
+- [v1.3 Roadmap]: FRED-sourced rows default isRanged=false — FRED items-async has no ranged/formulary flag; deferred to FRED-F04
+- [v1.3 Roadmap]: Builds against QAT base URL (api-qat.fred.com.au) via FRED_API_BASE_URL env var — production URL confirmed later
 
 ### Roadmap Evolution
 
 - Phase 10 added: fix schema.sql + .dev.vars.example + webhook.test.ts failure + subscriptions.status DEFAULT naming
 - v1.2 Phases 16–19 added: department/ranged parsing, table filters, EE export, scorecard
+- v1.3 Phases 20–23 added: FRED API integration (2026-06-18)
 
 ### Pending Todos
 
 - (none — NP-1 and NP-2 resolved 2026-05-13)
 - 2026-06-16: completed `pie-chart-store-count-flicker` (fixed — chart stays mounted across refetches; browser-verified) and `apply-cr02-index-migration-003-rerun` (migration 003 applied to live NEON, index confirmed; worker redeployed)
+- v1.3 prerequisite: provision FRED_ENCRYPTION_KEY Worker Secret (`wrangler secret put FRED_ENCRYPTION_KEY`) before Phase 20 deploy — 256-bit hex KEK; failure to provision before deploy = plaintext key risk
 
 ### Blockers/Concerns
 
-- Manual action required: Cloudflare Workers account must be upgraded to the Paid plan before Phase 1 execution. Free plan's 10 ms CPU limit prevents CSV/XLSX parsing from running.
+- Manual action required before Phase 20 deploy: `wrangler secret put FRED_ENCRYPTION_KEY` must be run to provision the AES-256-GCM KEK. The Worker will not start without it.
+- Phase 20 open question: confirm whether a single FRED API key covers multiple stores or each store requires a separate key. Validate with a live QAT key before building the store selection UI flow.
 
 ### Quick Tasks Completed
 
@@ -158,10 +178,11 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-06-01T12:02:34.382Z
-Stopped at: Phase 19 UI-SPEC approved
-Resume file: .planning/phases/19-dead-stock-scorecard/19-UI-SPEC.md
+Last session: 2026-06-18
+Stopped at: v1.3 roadmap created — 4 phases, 14/14 requirements mapped
+Resume file: .planning/ROADMAP.md
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Provision FRED_ENCRYPTION_KEY Worker Secret before Phase 20 deploy
+- Run `/gsd-plan-phase 20` to plan Phase 20 (FRED Connection + Encrypted Key Storage)

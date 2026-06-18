@@ -67,26 +67,32 @@ Which phases cover which requirements. Phase column populated by the roadmapper.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FRED-01 | TBD | Pending |
-| FRED-02 | TBD | Pending |
-| FRED-03 | TBD | Pending |
-| FRED-04 | TBD | Pending |
-| FRED-05 | TBD | Pending |
-| FRED-06 | TBD | Pending |
-| FRED-07 | TBD | Pending |
-| FRED-08 | TBD | Pending |
-| FRED-09 | TBD | Pending |
-| FRED-10 | TBD | Pending |
-| FRED-11 | TBD | Pending |
-| FRED-12 | TBD | Pending |
-| FRED-13 | TBD | Pending |
-| FRED-14 | TBD | Pending |
+| FRED-01 | Phase 20 | Pending |
+| FRED-02 | Phase 20 | Pending |
+| FRED-03 | Phase 20 | Pending |
+| FRED-04 | Phase 20 | Pending |
+| FRED-05 | Phase 21 | Pending |
+| FRED-06 | Phase 21 | Pending |
+| FRED-07 | Phase 21 | Pending |
+| FRED-08 | Phase 21 | Pending |
+| FRED-09 | Phase 22 | Pending |
+| FRED-10 | Phase 23 | Pending |
+| FRED-11 | Phase 23 | Pending |
+| FRED-12 | Phase 22 | Pending |
+| FRED-13 | Phase 20 | Pending |
+| FRED-14 | Phase 20 | Pending |
 
 **Coverage:**
 - v1.3 requirements: 14 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 14 ⚠️ (resolved by roadmapper)
+- Mapped to phases: 14 (100%)
+- Unmapped: 0
+
+**Phase breakdown:**
+- Phase 20: FRED-01, FRED-02, FRED-03, FRED-04, FRED-13, FRED-14 (6 requirements — server-side tier gate + Free-tier teaser built alongside the connection page)
+- Phase 21: FRED-05, FRED-06, FRED-07, FRED-08 (4 requirements)
+- Phase 22: FRED-09, FRED-12 (2 requirements)
+- Phase 23: FRED-10, FRED-11 (2 requirements — sync progress UI + source badges; tier gating enforced by Phase 20 gate, verified via Phase 23 success criterion)
 
 ---
 *Requirements defined: 2026-06-18*
-*Last updated: 2026-06-18 after initial v1.3 definition*
+*Last updated: 2026-06-18 — traceability filled by roadmapper after v1.3 roadmap creation*
