@@ -20,9 +20,23 @@ A pharmacy manager uploads all store reports and instantly sees exactly which st
 - Ethical Exchange export (Pro): unmatched dead stock auto-flagged → reviewable candidate list → landscape PDF grouped by store with SKU + configurable discount/suggested-price columns; Free-tier teaser with upgrade CTA
 - Dead Stock Scorecard (Dashboard): top-5 SKUs, top-5 departments, all-time monthly trend (from a new `dead_stock_snapshots` history table bucketed by reporting period), and rolling-30-day MoM comparison
 
-## Next Milestone: v1.3 — TBD
+## Current Milestone: v1.3 FRED API Integration
 
-Not yet defined. Run `/gsd-new-milestone` to scope it. Candidate themes carried forward in **Deferred** below.
+**Goal:** Let Pro/Enterprise pharmacies connect their FRED Office account and pull stock, cost, department, and derived ROU data directly via the FRED API — eliminating manual CSV/XLSX export — while feeding the existing matching engine unchanged.
+
+**Target features:**
+- FRED account connection — per-org encrypted `FredApiKey` storage, store selection, connection test/status
+- Item + stock pull (`/items-async` / `hqid-async`) → stock, cost, department, price mapped onto the existing `dead_stock` schema
+- ROU derivation from `/sales-async` over a configurable window (default 12 months): `ROU = Σ saleQty / months`, fed into `rou_data`
+- Async job handling — FRED's initiate→poll (202/200) pattern adapted to Cloudflare Workers (no held-open requests)
+- On-demand "Sync from FRED" UI that lands data exactly like an upload, with progress/status feedback
+- Tier gating — Pro + Enterprise only; Free tier keeps manual upload
+
+**Scope decisions:**
+- **Augments, does not replace** manual upload — Free tier and fallback preserved. Reverses the prior "manual export only" stance *for paid tiers only*.
+- **On-demand pull only** in v1.3 — scheduled/background sync deferred to avoid cron + job-persistence scope creep.
+- Builds against the FRED QAT environment (`api-qat.fred.com.au`); auth via `FredApiKey` header.
+- Phase numbering continues from v1.2 — v1.3 starts at **Phase 20**.
 
 <details>
 <summary>Previous State: v1.1 SHIPPED ✅ (2026-05-13)</summary>
@@ -69,9 +83,10 @@ Not yet defined. Run `/gsd-new-milestone` to scope it. Candidate themes carried 
 - ✓ SCORE-03: All-time monthly trend from `dead_stock_snapshots` history (bucketed by reporting period) — v1.2
 - ✓ SCORE-04: Rolling 30-day vs prior 30-day MoM comparison — v1.2
 
-### Active (v1.3)
+### Active (v1.3 — FRED API Integration)
 
-- (none yet — define via `/gsd-new-milestone`)
+- (requirements being defined — see REQUIREMENTS.md once scoped)
+- Themes: FRED account connection, item/stock pull, ROU derivation from sales, async job handling, on-demand sync UI, Pro/Enterprise gating
 
 ### Deferred (post v1.2)
 
@@ -85,7 +100,8 @@ Not yet defined. Run `/gsd-new-milestone` to scope it. Candidate themes carried 
 
 - Django/Python backend — replaced entirely by Cloudflare Workers (Node/TypeScript)
 - SQLite — replaced by NEON Postgres
-- Direct FRED Office API integration — manual CSV/XLSX export remains the upload mechanism
+- ~~Direct FRED Office API integration — manual CSV/XLSX export remains the upload mechanism~~ — **revisited in v1.3**: direct FRED API pull added for Pro/Enterprise as an *additional* source; manual export retained for Free tier and as fallback
+- Scheduled/automatic background FRED sync — v1.3 ships on-demand pull only (deferred)
 - Real-time collaboration / simultaneous multi-user editing — not needed
 - Mobile native app — web responsive is sufficient
 - Demand forecasting or predictive analytics
@@ -133,7 +149,7 @@ Not yet defined. Run `/gsd-new-milestone` to scope it. Candidate themes carried 
 | Stale-while-revalidate for the upload pie chart | Unmounting recharts on every refetch remeasured at width 0 and rendered a degenerate pie (flicker) | ✓ 2026-06-16 fix |
 
 ---
-*Last updated: 2026-06-17 — v1.2 milestone archived. All requirements across v1.0, v1.1, and v1.2 complete.*
+*Last updated: 2026-06-18 — v1.3 FRED API Integration milestone started. Requirements being scoped.*
 
 ## Evolution
 

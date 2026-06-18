@@ -1,17 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.2
-milestone_name: Insights & Listings
-status: Awaiting next milestone
-stopped_at: Phase 19 UI-SPEC approved
-last_updated: "2026-06-17T02:15:52.297Z"
-last_activity: 2026-06-17 — Milestone v1.2 completed and archived
+milestone: v1.3
+milestone_name: FRED API Integration
+status: planning
+last_updated: "2026-06-18T12:19:20.959Z"
+last_activity: 2026-06-18
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 16
-  completed_plans: 16
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -25,10 +24,10 @@ See: .planning/PROJECT.md (updated 2026-06-17)
 
 ## Current Position
 
-Phase: Milestone v1.2 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-06-17 — Milestone v1.2 completed and archived
+Status: Defining requirements
+Last activity: 2026-06-18 — Milestone v1.3 started
 
 ## v1.2 Phases
 
