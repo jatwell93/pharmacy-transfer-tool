@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: FRED API Integration
 status: executing
-stopped_at: Phase 20 Plan 01 Task 4 (checkpoint:human-action — apply migration 004 to NEON)
-last_updated: "2026-06-19T00:00:00Z"
-last_activity: 2026-06-19 -- Phase 20 Plan 01 Tasks 1-3 complete; awaiting human NEON + secret actions
+stopped_at: Phase 20 Plan 02 complete; Plan 03 (fred-connection.ts route) is next
+last_updated: "2026-06-19T09:33:00Z"
+last_activity: 2026-06-19 -- Phase 20 Plan 02 complete (fred-crypto + fred-client libs, 7 tests green)
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-06-18)
 ## Current Position
 
 Phase: 20 (fred-connection-encrypted-key-storage) — EXECUTING
-Plan: 1 of 4 (Tasks 1-3 complete; Tasks 4-5 awaiting human action)
-Status: Executing Phase 20 — paused at checkpoint:human-action (Task 4)
-Last activity: 2026-06-19 -- Phase 20 Plan 01 Tasks 1-3 committed; awaiting NEON migration + Worker Secret
+Plan: 2 of 4 (Plan 02 complete; Plan 03 next)
+Status: Executing Phase 20 — Plan 02 complete
+Last activity: 2026-06-19 -- Phase 20 Plan 02 complete: fred-crypto (AES-256-GCM, 4 tests) + fred-client (getStore+normalizeStores, 3 tests)
 
 Progress: ░░░░░░░░░░ 0% (0/4 phases)
 
@@ -152,6 +152,9 @@ Recent decisions affecting current work:
 - [v1.3 Roadmap]: zod@^4.0.5 is the only new npm package — all other stack additions use existing Workers-native APIs
 - [v1.3 Roadmap]: FRED-sourced rows default isRanged=false — FRED items-async has no ranged/formulary flag; deferred to FRED-F04
 - [v1.3 Roadmap]: Builds against QAT base URL (api-qat.fred.com.au) via FRED_API_BASE_URL env var — production URL confirmed later
+- [Phase 20-02]: hexToBytes validates exactly 64 hex chars before any crypto.subtle call — malformed KEK fails closed synchronously
+- [Phase 20-02]: encryptApiKey returns full ciphertext+GCM-auth-tag concatenated as base64 — tag travels with ciphertext, never stored separately
+- [Phase 20-02]: normalizeStores accepts storeNumber/store_number/StoreNumber field aliases — FRED /store shape LOW confidence, defensive aliases required
 
 ### Roadmap Evolution
 
@@ -179,9 +182,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-06-18T14:07:21.578Z
-Stopped at: Phase 20 UI-SPEC approved
-Resume file: .planning/phases/20-fred-connection-encrypted-key-storage/20-UI-SPEC.md
+Last session: 2026-06-19T09:33:00Z
+Stopped at: Phase 20 Plan 02 complete
+Resume file: .planning/phases/20-fred-connection-encrypted-key-storage/20-03-PLAN.md
 
 ## Operator Next Steps
 
