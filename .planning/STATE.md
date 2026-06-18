@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: FRED API Integration
 status: executing
-stopped_at: Phase 20 UI-SPEC approved
-last_updated: "2026-06-18T23:11:30.307Z"
-last_activity: 2026-06-18 -- Phase 20 planning complete
+stopped_at: Phase 20 Plan 01 Task 4 (checkpoint:human-action — apply migration 004 to NEON)
+last_updated: "2026-06-19T00:00:00Z"
+last_activity: 2026-06-19 -- Phase 20 Plan 01 Tasks 1-3 complete; awaiting human NEON + secret actions
 progress:
   total_phases: 4
   completed_phases: 0
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-06-18)
 
 **Core value:** A pharmacy manager uploads all store reports and instantly sees exactly which stores should exchange dead stock — with a months-cover cap so receiving stores never become overstocked.
-**Current focus:** v1.3 FRED API Integration — roadmap defined, ready to plan Phase 20
+**Current focus:** Phase 20 — fred-connection-encrypted-key-storage
 
 ## Current Position
 
-Phase: Phase 20 — FRED Connection + Encrypted Key Storage (not started)
-Plan: —
-Status: Ready to execute
-Last activity: 2026-06-18 -- Phase 20 planning complete
+Phase: 20 (fred-connection-encrypted-key-storage) — EXECUTING
+Plan: 1 of 4 (Tasks 1-3 complete; Tasks 4-5 awaiting human action)
+Status: Executing Phase 20 — paused at checkpoint:human-action (Task 4)
+Last activity: 2026-06-19 -- Phase 20 Plan 01 Tasks 1-3 committed; awaiting NEON migration + Worker Secret
 
 Progress: ░░░░░░░░░░ 0% (0/4 phases)
 
