@@ -8,13 +8,9 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
 import { withOrgContext } from '../db/client';
+import { toBool } from '../lib/utils';
 
 const summaryRoute = new Hono<{ Bindings: Env; Variables: Variables }>();
-
-// Explicit boolean parser — the NEON HTTP driver may serialize SQL booleans as the
-// strings "true"/"false". Boolean("false") is truthy, so the built-in coercion would make
-// hasCostData always true. Parse explicitly (matches scorecard.ts / upload.ts pattern).
-const toBool = (v: unknown) => v === true || v === 'true';
 
 summaryRoute.get('/dead-stock-summary', async (c) => {
   try {
