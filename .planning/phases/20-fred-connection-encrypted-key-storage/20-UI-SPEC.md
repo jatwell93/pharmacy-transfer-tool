@@ -49,6 +49,8 @@ Multiples of 4. Values extracted from existing codebase usage.
 Exceptions:
 - Touch targets: all interactive controls (buttons, checkboxes, nav items) must be `min-h-[44px]` — established app-wide pattern from AppShell/StoreCard/MatchPage.
 - Store toggle checkboxes: `min-h-[36px]` for list-row height (same as filter rows in MatchPage).
+- Auto-create "New" badge microtype: this single decorative inline pill uses `text-[11px]` (a 4th, badge-only font size outside the 3 formal type roles) with `px-2 py-1` (8px/4px) padding. Scoped to the badge only; not a body/label/heading role and not to be reused for other elements.
+- Free-tier "Upgrade to Pro" teaser button: `px-5 py-2.5` (20px/10px) is reused **verbatim** from the existing shipped Ethical-Exchange teaser per D-08's "reuse exactly" mandate. The 10px vertical padding is off the 4px grid but is intentionally preserved for visual parity with the existing EE upgrade CTA — do not normalize it.
 
 ---
 
@@ -83,7 +85,7 @@ literals, except where a semantic override applies (status indicators below).
 
 Accent (`var(--color-teal)`) reserved for:
 1. "Test Connection" primary action button (filled)
-2. "Save Connection" / "Connect" button after successful test
+2. "Save Connection" button after successful test
 3. Focus ring on all form inputs (`focus:ring-1 focus:ring-[var(--color-teal)]`)
 4. Text links inside the Settings page (if any)
 5. "Connected" status pill fill
@@ -137,6 +139,8 @@ Source: matches StoreCard and MatchPage section container patterns.
 
 **Rendered when:** `usage.plan_tier !== 'free'` and connection status is Disconnected
 
+**Primary focal point:** The "Test Connection" button — teal filled, highest visual weight on this surface. All other elements (label, input, status row) are visually subordinate to it. No other filled-color element appears in this surface until a connection is established.
+
 **Layout — vertical stack (flex flex-col gap-4):**
 
 1. Section heading: "FRED Office Connection" — 16px, weight 600, Space Grotesk
@@ -184,12 +188,12 @@ p-3 bg-[var(--color-surface-gray)] rounded-lg border border-[var(--color-border-
 
 **Auto-create badge:** Inline next to the store name — "New" pill:
 ```
-bg-[var(--color-teal-light)]/20 text-[var(--color-teal)] text-[11px] px-1.5 py-0.5 rounded font-medium
+bg-[var(--color-teal-light)]/20 text-[var(--color-teal)] text-[11px] px-2 py-1 rounded font-medium
 ```
 
-**"Save Selection" button:**
+**"Save Store Selection" button:**
 - Appears below the list after any checkbox toggle
-- Label: "Save" — 13px, semibold
+- Label: "Save Store Selection" — 13px, semibold
 - Class: secondary style `border border-[var(--color-teal)] text-[var(--color-teal)] text-[13px] font-semibold rounded-md px-4 min-h-[36px] hover:bg-[var(--color-teal)]/10 transition-colors`
 
 ---
@@ -243,7 +247,9 @@ bg-[var(--color-teal-light)]/20 text-[var(--color-teal)] text-[11px] px-1.5 py-0
 - Label: "Disconnect"
 - Color: `text-[var(--color-critical)]` (red, destructive)
 - Class: `text-[13px] text-[var(--color-critical)] border border-[var(--color-critical)]/30 rounded-md px-4 min-h-[36px] hover:bg-[var(--color-critical)]/10 transition-colors`
-- Confirmation: inline confirmation below the button (no modal) — see Copywriting Contract
+- Confirmation: inline confirmation below the button (no modal) — renders two buttons side by side:
+  - Confirm button: label "Yes, disconnect" — red filled
+  - Dismiss button: label "Keep Connection" — ghost/secondary style (noun-anchored; preserves the connection)
 - On confirm: button replaced by "Disconnecting..." + `Loader2` while in-flight
 
 ---
@@ -296,7 +302,7 @@ All copy locked. Claude's Discretion area per CONTEXT.md. Grounded in existing a
 | Page heading | "Settings" |
 | Section heading | "FRED Office Connection" |
 | Primary CTA (first connect) | "Test Connection" |
-| Primary CTA (after successful test) | "Connect" |
+| Primary CTA (after successful test) | "Save Connection" |
 | Testing in-flight label | "Verifying with FRED..." |
 | Connecting in-flight label | "Connecting..." |
 | Status: Connected | "Connected" |
@@ -311,12 +317,12 @@ All copy locked. Claude's Discretion area per CONTEXT.md. Grounded in existing a
 | Error: empty key | "API key is required." |
 | Store list heading | "Stores covered by this key" |
 | Auto-created store label | "Store {storeNumber} (auto-created)" |
-| Store selection save CTA | "Save" |
+| Store selection save CTA | "Save Store Selection" |
 | Rotate CTA | "Replace Key" |
 | Disconnect CTA | "Disconnect" |
 | Disconnect confirmation prompt | "This will remove your FRED connection. Previously synced data will be kept. Disconnect anyway?" |
 | Disconnect confirm button | "Yes, disconnect" |
-| Disconnect cancel button | "Cancel" |
+| Disconnect cancel button | "Keep Connection" |
 | Disconnecting in-flight label | "Disconnecting..." |
 | Free-tier teaser heading | "FRED Office Connection" |
 | Free-tier teaser body | "Pro and Enterprise users can connect their FRED Office account to pull live stock, cost, and sales data — no manual export needed. Upgrade to Pro to unlock this feature." |
@@ -332,7 +338,7 @@ Every interactive element must express all applicable states. No stateless butto
 | Control | Default | Hover | Active/Pressed | Disabled | Loading | Focus |
 |---------|---------|-------|----------------|----------|---------|-------|
 | Test Connection button | Teal filled | `hover:bg-[var(--color-teal-dark)]` | Slightly darker | `opacity-50 cursor-not-allowed` | `Loader2 animate-spin` + "Verifying..." | `focus-visible:outline-2 focus-visible:outline-[var(--color-teal)] focus-visible:outline-offset-2` |
-| Connect button | Teal filled | Same as above | — | Same | `Loader2` + "Connecting..." | Same |
+| Save Connection button | Teal filled | Same as above | — | Same | `Loader2` + "Connecting..." | Same |
 | Replace Key button | Ghost border | `hover:border-[var(--color-border-mid)]` | — | `opacity-50` | — | Focus ring teal |
 | Disconnect button | Red ghost border | `hover:bg-[var(--color-critical)]/10` | — | `opacity-50` | `Loader2` + "Disconnecting..." | Focus ring red |
 | Store checkbox row | Default | `hover:bg-[var(--color-surface-gray)]` | — | — | — | Focus ring teal |
