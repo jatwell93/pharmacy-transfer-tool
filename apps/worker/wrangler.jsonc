@@ -4,7 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-03-01",
   "compatibility_flags": ["nodejs_compat_v2"],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Plain vars (non-sensitive). FRED_ENCRYPTION_KEY is a secret — see wrangler secret put below.
+  "vars": {
+    "FRED_API_BASE_URL": "https://api-qat.fred.com.au/apis/v1.2"
+  }
 }
 // Secrets managed via `wrangler secret put` (not in config):
 // wrangler secret put CLERK_SECRET_KEY
@@ -16,3 +20,4 @@
 // wrangler secret put STRIPE_PRICE_ID
 // wrangler secret put STRIPE_PRICE_ID_PRO         // Phase 11 (v1.1)
 // wrangler secret put STRIPE_PRICE_ID_ENTERPRISE  // Phase 11 (v1.1)
+// wrangler secret put FRED_ENCRYPTION_KEY         // Phase 20 (v1.3) — 256-bit hex KEK for AES-256-GCM; NEVER add to vars
