@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-18)
 Phase: 20 (fred-connection-encrypted-key-storage) — EXECUTING
 Plan: 2 of 4 (Plan 02 complete; Plan 03 next)
 Status: Executing Phase 20 — Plan 02 complete
-Last activity: 2026-06-19 -- Phase 20 Plan 02 complete: fred-crypto (AES-256-GCM, 4 tests) + fred-client (getStore+normalizeStores, 3 tests)
+Last activity: 2026-12-16 - Completed quick task 261216-jil: Phase 20 code-review fixes (migration 004 must be re-run by hand as neondb_owner)
 
 Progress: ░░░░░░░░░░ 0% (0/4 phases)
 
@@ -179,6 +179,7 @@ Recent decisions affecting current work:
 |---|-------------|------|--------|-----------|
 | 260513-q01 | Phase 14 gap closure — D-13, D-14, test mock regression | 2026-05-13 | (see below) | [260513-q01-phase14-gap-closure](./quick/260513-q01-phase14-gap-closure/) |
 | 260608-t8q | Dashboard nav link + clickable logo in sidebar | 2026-06-08 | 6072fe4 | [260608-t8q-add-a-dashboard-navigation-link-to-the-a](./quick/260608-t8q-add-a-dashboard-navigation-link-to-the-a/) |
+| 261216-jil | Fix Phase 20 code-review findings (SSRF allowlist, error mapping, tier allowlist, AAD crypto, migration 004) | 2026-12-16 | 10d742c | [261216-jil-fix-phase-20-code-review-findings-ssrf-e](./quick/261216-jil-fix-phase-20-code-review-findings-ssrf-e/) |
 
 ## Session Continuity
 
