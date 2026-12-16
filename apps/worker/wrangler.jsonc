@@ -6,6 +6,13 @@
   "compatibility_flags": ["nodejs_compat_v2"],
   "observability": { "enabled": true },
   // Plain vars (non-sensitive). FRED_ENCRYPTION_KEY is a secret — see wrangler secret put below.
+  // FRED_API_BASE_URL is ENVIRONMENT-SPECIFIC. The top-level value below is what plain
+  // `wrangler deploy`, `wrangler dev` and the vitest pool use. It is QAT today because FRED has
+  // issued QAT access only; the production URL is confirmed at GA. At GA: add an `env` block that
+  // redeclares vars.FRED_API_BASE_URL (wrangler vars are NOT inherited by named environments) and
+  // sets `name` explicitly to the current worker name (otherwise wrangler deploys a separate
+  // worker suffixed with the env name), then switch the deploy script to pass that env.
+  // Any value MUST be an https fred.com.au host or getStore fails closed (assertFredBaseUrl).
   "vars": {
     "FRED_API_BASE_URL": "https://api-qat.fred.com.au/apis/v1.2"
   }

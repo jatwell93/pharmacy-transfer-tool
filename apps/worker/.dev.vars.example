@@ -18,3 +18,9 @@ STRIPE_PRICE_ID=price_xxx
 #   wrangler secret put STRIPE_PRICE_ID_ENTERPRISE
 STRIPE_PRICE_ID_PRO=price_xxx
 STRIPE_PRICE_ID_ENTERPRISE=price_xxx
+
+# FRED Office integration (Phase 20)
+# Per-environment override for local dev; must be an https fred.com.au host (getStore fails closed otherwise).
+FRED_API_BASE_URL=https://api-qat.fred.com.au/apis/v1.2
+# 64 hex chars (256-bit KEK). Generate with: openssl rand -hex 32  -- never reuse the production KEK.
+FRED_ENCRYPTION_KEY=
