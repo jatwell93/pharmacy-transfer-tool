@@ -2,9 +2,10 @@
 // PharmIQ Ethical Exchange Listing — @react-pdf/renderer document component.
 // Landscape A4, grouped by source store. Pre-fills FRED-known fields + a suggested
 // listing price (configurable % off cost); blanks signal pharmacist fill-in.
-// Uses Helvetica — no external font loading (same pattern as TransferReportPDF.tsx).
+// Fonts and colours come from ./pdfTheme (bundled, no runtime CDN).
 
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
+import { PDF_FONT, PDF_COLOURS } from './pdfTheme';
 import type { UnmatchedItem } from '../hooks/useMatchRun';
 
 // --- Column definitions (EE-05..EE-09) ---
@@ -28,8 +29,8 @@ const styles = StyleSheet.create({
   page: {
     padding: 32,
     fontSize: 9,
-    fontFamily: 'Helvetica',
-    backgroundColor: '#FFFFFF',
+    fontFamily: PDF_FONT,
+    backgroundColor: PDF_COLOURS.surface1,
   },
   header: {
     flexDirection: 'row',
@@ -37,65 +38,68 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: 16,
     paddingBottom: 10,
-    borderBottom: '1px solid #E2E8F0',
+    borderBottom: `1px solid ${PDF_COLOURS.surface4}`,
   },
   titleBlock: {
     flexDirection: 'column',
   },
   title: {
     fontSize: 14,
-    fontFamily: 'Helvetica-Bold',
-    color: '#0F766E',
+    fontFamily: PDF_FONT,
+    fontWeight: 700,
+    color: PDF_COLOURS.teal,
     marginBottom: 3,
   },
   subtitle: {
     fontSize: 8,
-    color: '#475569',
+    color: PDF_COLOURS.inkMuted,
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: PDF_COLOURS.surface3,
     paddingVertical: 6,
     paddingHorizontal: 4,
-    borderBottom: '1.5px solid #CBD5E1',
+    borderBottom: `1.5px solid ${PDF_COLOURS.border}`,
   },
   // Store sub-heading band (EE-05)
   storeHeadingRow: {
-    backgroundColor: '#0F766E',
+    backgroundColor: PDF_COLOURS.teal,
     paddingVertical: 5,
     paddingHorizontal: 6,
     marginTop: 8,
   },
   storeHeadingText: {
     fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
-    color: '#FFFFFF',
+    fontFamily: PDF_FONT,
+    fontWeight: 700,
+    color: PDF_COLOURS.surface1,
   },
   tableRow: {
     flexDirection: 'row',
     paddingVertical: 5,
     paddingHorizontal: 4,
-    borderBottom: '1px solid #E2E8F0',
+    borderBottom: `1px solid ${PDF_COLOURS.surface4}`,
   },
   tableRowAlt: {
     flexDirection: 'row',
     paddingVertical: 5,
     paddingHorizontal: 4,
-    borderBottom: '1px solid #E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderBottom: `1px solid ${PDF_COLOURS.surface4}`,
+    backgroundColor: PDF_COLOURS.surface3,
   },
   colHeader: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#475569',
+    fontFamily: PDF_FONT,
+    fontWeight: 700,
+    color: PDF_COLOURS.inkMuted,
   },
   col: {
     fontSize: 8,
-    color: '#0F172A',
+    color: PDF_COLOURS.ink,
   },
   colMuted: {
     fontSize: 8,
-    color: '#94A3B8',  // lighter than standard colMuted — signals "fill here"
+    color: PDF_COLOURS.inkMeta,  // lighter than standard colMuted — signals "fill here"
   },
   footer: {
     position: 'absolute',
@@ -107,7 +111,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 7,
-    color: '#94A3B8',
+    color: PDF_COLOURS.inkMeta,
   },
 });
 

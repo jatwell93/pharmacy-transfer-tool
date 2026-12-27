@@ -1,9 +1,10 @@
 // apps/web/src/components/TransferReportPDF.tsx
 // PharmIQ Dead-Stock Transfer Report — @react-pdf/renderer document component
-// Uses system fonts (Helvetica) for reliable Cloudflare Pages deployment.
+// Fonts and colours come from ./pdfTheme (bundled, no runtime CDN).
 // Font.register with gstatic.com URLs is NOT used (see RESEARCH.md Pitfall 2).
 
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
+import { PDF_FONT, PDF_COLOURS } from './pdfTheme';
 import type { MatchResult } from '../hooks/useMatchRun';
 
 // --- Column definitions ---
@@ -23,8 +24,8 @@ const styles = StyleSheet.create({
   page: {
     padding: 32,
     fontSize: 9,
-    fontFamily: 'Helvetica',
-    backgroundColor: '#FFFFFF',
+    fontFamily: PDF_FONT,
+    backgroundColor: PDF_COLOURS.surface1,
   },
   header: {
     flexDirection: 'row',
@@ -32,53 +33,55 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: 16,
     paddingBottom: 10,
-    borderBottom: '1px solid #E2E8F0',
+    borderBottom: `1px solid ${PDF_COLOURS.surface4}`,
   },
   titleBlock: {
     flexDirection: 'column',
   },
   title: {
     fontSize: 14,
-    fontFamily: 'Helvetica-Bold',
-    color: '#0F766E',
+    fontFamily: PDF_FONT,
+    fontWeight: 700,
+    color: PDF_COLOURS.teal,
     marginBottom: 3,
   },
   subtitle: {
     fontSize: 8,
-    color: '#475569',
+    color: PDF_COLOURS.inkMuted,
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: PDF_COLOURS.surface3,
     paddingVertical: 6,
     paddingHorizontal: 4,
-    borderBottom: '1.5px solid #CBD5E1',
+    borderBottom: `1.5px solid ${PDF_COLOURS.border}`,
   },
   tableRow: {
     flexDirection: 'row',
     paddingVertical: 5,
     paddingHorizontal: 4,
-    borderBottom: '1px solid #E2E8F0',
+    borderBottom: `1px solid ${PDF_COLOURS.surface4}`,
   },
   tableRowAlt: {
     flexDirection: 'row',
     paddingVertical: 5,
     paddingHorizontal: 4,
-    borderBottom: '1px solid #E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderBottom: `1px solid ${PDF_COLOURS.surface4}`,
+    backgroundColor: PDF_COLOURS.surface3,
   },
   colHeader: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
-    color: '#475569',
+    fontFamily: PDF_FONT,
+    fontWeight: 700,
+    color: PDF_COLOURS.inkMuted,
   },
   col: {
     fontSize: 8,
-    color: '#0F172A',
+    color: PDF_COLOURS.ink,
   },
   colMuted: {
     fontSize: 8,
-    color: '#475569',
+    color: PDF_COLOURS.inkMuted,
   },
   footer: {
     position: 'absolute',
@@ -90,7 +93,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 7,
-    color: '#94A3B8',
+    color: PDF_COLOURS.inkMeta,
   },
 });
 

@@ -200,16 +200,16 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
   const tooltipContent = 'Before exporting from FRED: filter by relevant departments/categories, filter for ROU > 0.01, filter for active items only, filter out $0 cost lines. Review in a spreadsheet (Excel, Google Sheets, or LibreOffice Calc) and delete unnecessary rows before upload.';
 
   const fieldClass = [
-    'w-full border border-[var(--color-border-light)] rounded-md px-3 py-2 text-base text-[var(--color-text-primary)] outline-none',
+    'w-full border border-[var(--border-control)] rounded-md px-3 py-2 text-base text-[var(--ink)] outline-none',
     'focus:border-[var(--color-teal)] focus:ring-1 focus:ring-[var(--color-teal)]',
     isUploading ? 'pointer-events-none opacity-60' : '',
   ].join(' ');
 
   const fileInputClass = [
-    'block w-full text-[13px] text-[var(--color-text-secondary)]',
+    'block w-full text-sm text-[var(--ink-muted)]',
     'file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0',
-    'file:text-[13px] file:font-semibold file:bg-[var(--color-surface-gray)] file:text-[var(--color-text-primary)]',
-    'hover:file:bg-[var(--color-border-light)] cursor-pointer',
+    'file:text-sm file:font-semibold file:bg-[var(--surface-2)] file:text-[var(--ink)]',
+    'hover:file:bg-[var(--hairline-strong)] cursor-pointer',
     isUploading ? 'pointer-events-none opacity-60' : '',
   ].join(' ');
 
@@ -225,7 +225,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="relative bg-[var(--color-surface)] rounded-xl shadow-xl w-full max-w-md mx-4 p-6 flex flex-col gap-6"
+        className="relative bg-[var(--surface-1)] rounded-xl shadow-xl w-full max-w-md mx-4 p-6 flex flex-col gap-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         {/* Close X button */}
@@ -233,7 +233,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
           type="button"
           onClick={() => { if (!isUploading) onClose(); }}
           disabled={isUploading}
-          className="absolute top-4 right-4 flex items-center justify-center min-h-[44px] min-w-[44px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="absolute top-4 right-4 flex items-center justify-center min-h-[44px] min-w-[44px] text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed"
           aria-label="Close"
         >
           <X size={16} aria-hidden="true" />
@@ -242,8 +242,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
         {/* Title */}
         <h2
           id="modal-title"
-          className="text-2xl font-semibold text-[var(--color-text-primary)] tracking-[-0.01em] pr-10"
-          style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+          className="text-lg font-semibold text-[var(--ink)] pr-10"
         >
           {modalTitle}
         </h2>
@@ -252,8 +251,8 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
         <div className="flex flex-col gap-4">
           {/* Store Name */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="store-name" className="text-[13px] font-semibold text-[var(--color-text-primary)]">
-              Store Name <span className="text-[#EF4444]" aria-hidden="true">*</span>
+            <label htmlFor="store-name" className="text-sm font-semibold text-[var(--ink)]">
+              Store Name <span className="text-[var(--color-critical-text)]" aria-hidden="true">*</span>
             </label>
             <input
               ref={storeNameRef}
@@ -264,13 +263,13 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
               readOnly={isExistingStore}
               required
               placeholder={isExistingStore ? undefined : 'e.g. Balwyn'}
-              className={[fieldClass, isExistingStore ? 'bg-[var(--color-surface-gray)]' : 'bg-[var(--color-surface)]'].join(' ')}
+              className={[fieldClass, isExistingStore ? 'bg-[var(--surface-2)]' : 'bg-[var(--surface-1)]'].join(' ')}
             />
           </div>
 
           {/* Store Number */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="store-number" className="text-[13px] font-semibold text-[var(--color-text-primary)]">
+            <label htmlFor="store-number" className="text-sm font-semibold text-[var(--ink)]">
               Store Number
             </label>
             <input
@@ -280,20 +279,20 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
               onChange={e => setStoreNumber(e.target.value)}
               readOnly={isExistingStore}
               placeholder="Optional"
-              className={[fieldClass, 'placeholder-[var(--color-text-muted)]', isExistingStore ? 'bg-[var(--color-surface-gray)]' : 'bg-[var(--color-surface)]'].join(' ')}
+              className={[fieldClass, 'placeholder-[var(--ink-meta)]', isExistingStore ? 'bg-[var(--surface-2)]' : 'bg-[var(--surface-1)]'].join(' ')}
             />
           </div>
 
           {/* ROU file picker */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-1">
-              <label htmlFor="rou-file" className="text-[13px] font-semibold text-[var(--color-text-primary)]">
+              <label htmlFor="rou-file" className="text-sm font-semibold text-[var(--ink)]">
                 ROU Report
               </label>
               <div className="relative">
                 <button
                   type="button"
-                  className="flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] p-1"
+                  className="flex items-center justify-center text-[var(--ink-meta)] hover:text-[var(--ink-muted)] p-1"
                   aria-label="Help: ROU Report upload tips"
                   onMouseEnter={() => setRouTooltipVisible(true)}
                   onMouseLeave={() => setRouTooltipVisible(false)}
@@ -305,7 +304,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
                 {rouTooltipVisible && (
                   <div
                     role="tooltip"
-                    className="absolute left-6 top-0 z-10 w-64 bg-[var(--color-navy)] text-white text-[13px] rounded-md px-3 py-2 shadow-lg"
+                    className="absolute left-6 top-0 z-10 w-64 bg-[var(--canvas-dark)] text-white text-sm rounded-md px-3 py-2 shadow-lg"
                   >
                     {tooltipContent}
                   </div>
@@ -322,23 +321,23 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
               className={fileInputClass}
             />
             {errors.rouFile && (
-              <p role="alert" className="text-[13px] text-[#EF4444]">{errors.rouFile}</p>
+              <p role="alert" className="text-sm text-[var(--color-critical-text)]">{errors.rouFile}</p>
             )}
             {uploadedCounts?.rouRows !== undefined && (
-              <p className="text-[13px] text-[var(--color-teal)]">✓ {uploadedCounts.rouRows.toLocaleString()} rows recognised</p>
+              <p className="text-sm text-[var(--color-teal-text)]">✓ {uploadedCounts.rouRows.toLocaleString()} rows recognised</p>
             )}
           </div>
 
           {/* Dead-stock file picker */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-1">
-              <label htmlFor="ds-file" className="text-[13px] font-semibold text-[var(--color-text-primary)]">
+              <label htmlFor="ds-file" className="text-sm font-semibold text-[var(--ink)]">
                 Dead-Stock Report
               </label>
               <div className="relative">
                 <button
                   type="button"
-                  className="flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] p-1"
+                  className="flex items-center justify-center text-[var(--ink-meta)] hover:text-[var(--ink-muted)] p-1"
                   aria-label="Help: Dead-Stock Report upload tips"
                   onMouseEnter={() => setDsTooltipVisible(true)}
                   onMouseLeave={() => setDsTooltipVisible(false)}
@@ -350,7 +349,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
                 {dsTooltipVisible && (
                   <div
                     role="tooltip"
-                    className="absolute left-6 top-0 z-10 w-64 bg-[var(--color-navy)] text-white text-[13px] rounded-md px-3 py-2 shadow-lg"
+                    className="absolute left-6 top-0 z-10 w-64 bg-[var(--canvas-dark)] text-white text-sm rounded-md px-3 py-2 shadow-lg"
                   >
                     {tooltipContent}
                   </div>
@@ -366,16 +365,16 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
               className={fileInputClass}
             />
             {errors.dsFile && (
-              <p role="alert" className="text-[13px] text-[#EF4444]">{errors.dsFile}</p>
+              <p role="alert" className="text-sm text-[var(--color-critical-text)]">{errors.dsFile}</p>
             )}
             {uploadedCounts?.dsRows !== undefined && (
-              <p className="text-[13px] text-[var(--color-teal)]">✓ {uploadedCounts.dsRows.toLocaleString()} rows recognised</p>
+              <p className="text-sm text-[var(--color-teal-text)]">✓ {uploadedCounts.dsRows.toLocaleString()} rows recognised</p>
             )}
           </div>
           {/* Reporting month (optional) — Phase 19 gap closure: backfill/correct a period */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="reporting-month" className="text-[13px] font-semibold text-[var(--color-text-primary)]">
-              Reporting month <span className="text-[var(--color-text-muted)] font-normal">(optional — defaults to this month)</span>
+            <label htmlFor="reporting-month" className="text-sm font-semibold text-[var(--ink)]">
+              Reporting month <span className="text-[var(--ink-meta)] font-normal">(optional — defaults to this month)</span>
             </label>
             <input
               id="reporting-month"
@@ -385,29 +384,29 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
               placeholder="YYYY-MM"
               onChange={e => setReportingMonth(e.target.value)}
               disabled={isUploading}
-              className={[fieldClass, 'bg-[var(--color-surface)]'].join(' ')}
+              className={[fieldClass, 'bg-[var(--surface-1)]'].join(' ')}
             />
-            {errors.reportingDate && (<p role="alert" className="text-[13px] text-[#EF4444]">{errors.reportingDate}</p>)}
+            {errors.reportingDate && (<p role="alert" className="text-sm text-[var(--color-critical-text)]">{errors.reportingDate}</p>)}
           </div>
         </div>
 
         {/* Replace-confirmation warning */}
         {replaceWarning && (
-          <div className="border-l-4 border-[#D97706] bg-[#FEF3C7] px-4 py-3 text-[13px] text-[#92400E]">
+          <div className="rounded-md border border-[rgba(217,119,6,0.35)] bg-[var(--color-warning-bg)] px-4 py-3 text-sm text-[var(--color-warning-text)]">
             {replaceWarning}
           </div>
         )}
 
         {/* Period-replace warning (existing-store mode only — F9: new-store mode has no store.id) */}
         {periodSnapshotExists && dsFile && (
-          <div className="border-l-4 border-[#D97706] bg-[#FEF3C7] px-4 py-3 text-[13px] text-[#92400E]">
+          <div className="rounded-md border border-[rgba(217,119,6,0.35)] bg-[var(--color-warning-bg)] px-4 py-3 text-sm text-[var(--color-warning-text)]">
             {store?.name} already has a snapshot for {reportingMonth || 'this month'} — uploading will replace it with the new figures.
           </div>
         )}
 
         {/* General error */}
         {errors.general && (
-          <p role="alert" className="text-[13px] text-[#EF4444]">{errors.general}</p>
+          <p role="alert" className="text-sm text-[var(--color-critical-text)]">{errors.general}</p>
         )}
 
         {/* Buttons row */}
@@ -416,8 +415,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
             <button
               type="button"
               onClick={onClose}
-              className="bg-[var(--color-teal)] text-white text-[13px] font-semibold rounded-md px-4 min-h-[44px] hover:bg-[var(--color-teal-dark)] transition-colors cursor-pointer"
-              style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+              className="bg-[var(--color-teal)] text-white text-sm font-semibold rounded-md px-4 min-h-[44px] hover:bg-[var(--color-teal-hover)] transition-colors cursor-pointer"
             >
               Done
             </button>
@@ -427,8 +425,7 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
                 type="button"
                 onClick={() => { if (!isUploading) onClose(); }}
                 disabled={isUploading}
-                className="text-[13px] text-[var(--color-text-secondary)] min-h-[44px] px-4 hover:text-[var(--color-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+                className="text-sm text-[var(--ink-muted)] min-h-[44px] px-4 hover:text-[var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Close
               </button>
@@ -437,12 +434,11 @@ export default function UploadModal({ isOpen, onClose, store, onUploadComplete }
                 onClick={handleUpload}
                 disabled={isDisabled}
                 className={[
-                  'bg-[var(--color-teal)] text-white text-[13px] font-semibold rounded-md px-4 min-h-[44px] flex items-center gap-2',
+                  'bg-[var(--color-teal)] text-white text-sm font-semibold rounded-md px-4 min-h-[44px] flex items-center gap-2',
                   isDisabled
-                    ? 'opacity-40 cursor-not-allowed'
-                    : 'hover:bg-[var(--color-teal-dark)] transition-colors cursor-pointer',
+                    ? '!bg-[var(--surface-4)] !text-[var(--ink-meta)] cursor-not-allowed'
+                    : 'hover:bg-[var(--color-teal-hover)] transition-colors cursor-pointer',
                 ].join(' ')}
-                style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
               >
                 {isUploading ? (
                   <>

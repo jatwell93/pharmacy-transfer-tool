@@ -52,7 +52,7 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
   // --- D-14: no upload yet (all stores have zero units) ---
   if (stores.every(s => s.totalUnits === 0)) {
     return (
-      <p className="text-[13px] text-[var(--color-text-muted)]">
+      <p className="text-sm text-[var(--ink-meta)]">
         Upload a dead stock file to see values here.
       </p>
     );
@@ -78,7 +78,7 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
   // --- D-02: data uploaded but no Cost Ex column present ---
   if (!hasCostData) {
     return (
-      <p className="text-[13px] text-[var(--color-text-muted)]">
+      <p className="text-sm text-[var(--ink-meta)]">
         Re-upload dead stock using FRED Stock Valuation report format to see dollar values.
       </p>
     );
@@ -112,7 +112,7 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
   const sohForSelection = parseSoh(sohInputs[effectiveStore]);
 
   const pct = sohForSelection ? Math.min(100, (deadStockForSelection / sohForSelection) * 100) : null;
-  const barColor = pct === null ? '#0F766E' : pct > 25 ? '#DC2626' : pct >= 10 ? '#D97706' : '#0F766E';
+  const barColor = pct === null ? 'var(--chart-1)' : pct > 25 ? 'var(--chart-5)' : pct >= 10 ? 'var(--chart-3)' : 'var(--chart-1)';
 
   const pctLabel = isAll
     ? 'Dead stock as % of total SOH (all stores)'
@@ -123,13 +123,12 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
       {/* Recoverable Value KPI — top of panel, post-match only (D-08, D-12) */}
       {showRecoverable && (
         <div className="mb-6">
-          <div className="inline-block rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-gray)] p-4 min-w-[160px]">
-            <p className="text-[12px] text-[var(--color-text-muted)] mb-1 leading-snug">
+          <div className="inline-block rounded-lg border border-[var(--hairline-strong)] bg-[var(--surface-2)] p-4 min-w-[160px]">
+            <p className="text-xs text-[var(--ink-meta)] mb-1 leading-snug">
               Recoverable Value<br />from matched transfers
             </p>
             <p
-              className="text-2xl font-semibold text-[#0F766E]"
-              style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+              className="text-[28px] font-bold text-[var(--color-teal-text)]"
             >
               {formatAUD(recoverableValue)}
             </p>
@@ -139,7 +138,7 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
 
       {/* Partial coverage notice (Pitfall 2 guard) */}
       {hasPartialCoverage && (
-        <p className="text-[12px] text-[var(--color-text-muted)] mb-3">
+        <p className="text-xs text-[var(--ink-meta)] mb-3">
           {costStoreCount} of {totalStoreCount} stores have cost data
         </p>
       )}
@@ -155,15 +154,15 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
             {costStores.map(s => (
               <div
                 key={s.name}
-                className="rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-gray)] flex flex-col items-center justify-center text-center p-6"
+                className="rounded-lg border border-[var(--hairline-strong)] bg-[var(--surface-2)] flex flex-col items-center justify-center text-center p-6"
                 style={{ minHeight: minH }}
               >
-                <p className="text-[var(--color-text-muted)] mb-2 leading-snug" style={{ fontSize: labelSize }}>
+                <p className="text-[var(--ink-meta)] mb-2 leading-snug" style={{ fontSize: labelSize }}>
                   {s.name}<br />Dead Stock Value
                 </p>
                 <p
-                  className="font-semibold text-[#0F766E]"
-                  style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif", fontSize: valueSize }}
+                  className="font-semibold text-[var(--color-teal-text)]"
+                  style={{ fontSize: valueSize }}
                 >
                   {formatAUD(s.totalValue)}
                 </p>
@@ -175,21 +174,21 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
 
       {/* Store selector toggle — choose which store's SOH ratio to view (dynamic) */}
       {showToggle && (
-        <div className="mb-4 flex items-center gap-3 flex-wrap" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
-          <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
+        <div className="mb-4 flex items-center gap-3 flex-wrap">
+          <span className="text-sm font-medium text-[var(--ink-muted)]">
             Show SOH % for:
           </span>
-          <div className="inline-flex rounded-md border border-[var(--color-border-light)] overflow-hidden flex-wrap">
+          <div className="inline-flex rounded-md border border-[var(--hairline-strong)] overflow-hidden flex-wrap">
             {[ALL, ...costStoreNames].map(name => (
               <button
                 key={name}
                 type="button"
                 onClick={() => setSelectedStore(name)}
                 aria-pressed={effectiveStore === name}
-                className={`text-[13px] font-medium px-3 min-h-[32px] border-r border-[var(--color-border-light)] last:border-r-0 transition-colors ${
+                className={`text-sm font-medium px-3 min-h-[32px] border-r border-[var(--hairline-strong)] last:border-r-0 transition-colors ${
                   effectiveStore === name
-                    ? 'bg-[#0F766E] text-white'
-                    : 'bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-gray)]'
+                    ? 'bg-[var(--color-teal)] text-white'
+                    : 'bg-[var(--surface-1)] text-[var(--ink-muted)] hover:bg-[var(--surface-2)]'
                 }`}
               >
                 {name === ALL ? 'All stores' : name}
@@ -200,10 +199,10 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
       )}
 
       {/* SOH input — combined when 'All', otherwise the selected store's own SOH */}
-      <div className="mb-4" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+      <div className="mb-4">
         <label
           htmlFor="soh-input"
-          className="block text-[13px] font-medium text-[var(--color-text-secondary)] mb-1"
+          className="block text-sm font-medium text-[var(--ink-muted)] mb-1"
         >
           {isAll
             ? `Combined total SOH value ($)${showToggle ? ' — all stores' : ''}`
@@ -217,7 +216,7 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
           value={sohInputs[effectiveStore] ?? ''}
           onChange={e => setSoh(effectiveStore, e.target.value)}
           placeholder="e.g. 500000"
-          className="w-48 rounded-md border border-[var(--color-border-light)] px-3 py-1.5 text-[13px] text-[var(--color-text-primary)] bg-[var(--color-surface)] focus:outline-none focus:ring-1 focus:ring-[var(--color-teal)]"
+          className="w-48 rounded-md border border-[var(--border-control)] px-3 py-1.5 text-sm text-[var(--ink)] bg-[var(--surface-1)] focus:outline-none focus:ring-1 focus:ring-[var(--color-teal)]"
           aria-label={
             isAll
               ? 'Enter combined total stock on hand dollar value for all stores'
@@ -228,7 +227,7 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
 
       {/* Percentage bar or placeholder (D-06, D-07) */}
       {pct === null ? (
-        <p className="text-[13px] text-[var(--color-text-muted)]">
+        <p className="text-sm text-[var(--ink-meta)]">
           {isAll
             ? 'Enter the combined total SOH value above to see the all-stores dead stock percentage.'
             : 'Enter total SOH value above to see dead stock percentage.'}
@@ -236,12 +235,12 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
       ) : (
         <div>
           <div className="flex items-baseline justify-between mb-1">
-            <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
+            <span className="text-sm font-medium text-[var(--ink-muted)]">
               {pctLabel}
             </span>
             <span
               className="text-base font-semibold"
-              style={{ color: barColor, fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+              style={{ color: barColor, }}
             >
               {pct.toFixed(1)}%
             </span>
@@ -251,10 +250,10 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
             style={{
               position: 'relative',
               height: 12,
-              background: 'var(--color-surface-gray)',
+              background: 'var(--surface-2)',
               borderRadius: 6,
               overflow: 'visible',
-              border: '1px solid var(--color-border-light)',
+              border: '1px solid var(--hairline-strong)',
             }}
           >
             {/* Fill */}
@@ -275,7 +274,7 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
                 left: '10%',
                 width: 2,
                 height: 20,
-                background: '#D97706',
+                background: 'var(--chart-3)',
                 borderRadius: 1,
               }}
               title="10% threshold (amber zone)"
@@ -288,17 +287,17 @@ export function CostReport({ stores, results, hasRun }: CostReportProps) {
                 left: '25%',
                 width: 2,
                 height: 20,
-                background: '#DC2626',
+                background: 'var(--chart-5)',
                 borderRadius: 1,
               }}
               title="25% threshold (red zone)"
             />
           </div>
           <div className="flex justify-between mt-1">
-            <span className="text-[11px] text-[var(--color-text-muted)]">0%</span>
-            <span className="text-[11px] text-[#D97706]">10%</span>
-            <span className="text-[11px] text-[#DC2626]">25%</span>
-            <span className="text-[11px] text-[var(--color-text-muted)]">100%</span>
+            <span className="text-xs text-[var(--ink-meta)]">0%</span>
+            <span className="text-xs text-[var(--color-warning-text)]">10%</span>
+            <span className="text-xs text-[var(--color-critical-text)]">25%</span>
+            <span className="text-xs text-[var(--ink-meta)]">100%</span>
           </div>
         </div>
       )}

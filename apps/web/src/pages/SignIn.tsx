@@ -2,17 +2,15 @@ import { SignIn as ClerkSignIn } from '@clerk/react';
 
 export default function SignIn() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-surface-gray)]">
-      <div className="max-w-[400px] w-full p-8 rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface)]">
+    <div className="min-h-screen flex items-center justify-center bg-[var(--surface-2)]">
+      <div className="max-w-[400px] w-full p-8 rounded-lg border border-[var(--hairline-strong)] bg-[var(--surface-1)]">
         <h1
-          className="font-semibold text-2xl text-[var(--color-text-primary)] tracking-[-0.01em] mb-1"
-          style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+          className="font-bold text-[28px] text-[var(--ink)] mb-1"
         >
           Sign in to PharmIQ
         </h1>
         <p
-          className="text-base text-[var(--color-text-secondary)] mb-6"
-          style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+          className="text-base text-[var(--ink-muted)] mb-6"
         >
           Smart Ops. Better Margins.
         </p>
@@ -25,7 +23,7 @@ export default function SignIn() {
               colorPrimary: '#0F766E',
               colorText: '#0F172A',
               colorBackground: '#FFFFFF',
-              fontFamily: 'Inter, system-ui, sans-serif',
+              
             },
           }}
         />
