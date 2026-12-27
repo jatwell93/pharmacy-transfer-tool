@@ -106,8 +106,8 @@ No current route calls encryptApiKey/decryptApiKey/getStore/requireProTier (grep
 The planned caller is 20-03-PLAN.md, synced in Task 3.
 
 <execution_context>
-@C:/Users/josha/pharmacy-transfer-tool/.claude/gsd-core/workflows/execute-plan.md
-@C:/Users/josha/pharmacy-transfer-tool/.claude/gsd-core/templates/summary.md
+@~/pharmacy-transfer-tool/.claude/gsd-core/workflows/execute-plan.md
+@~/pharmacy-transfer-tool/.claude/gsd-core/templates/summary.md
 </execution_context>
 
 <context>

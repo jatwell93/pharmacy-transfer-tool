@@ -686,7 +686,7 @@ None — existing test infrastructure covers all phase requirements. New tests a
 
 ### File Created
 
-`C:\Users\josha\pharmacy-transfer-tool\.planning\phases\16-department-ranged-column-parsing\16-RESEARCH.md`
+`~\pharmacy-transfer-tool\.planning\phases\16-department-ranged-column-parsing\16-RESEARCH.md`
 
 ### Confidence Assessment
 
