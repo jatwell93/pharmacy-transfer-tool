@@ -1,0 +1,33 @@
+# Written by software-factory init. Edit freely: init never overwrites this file.
+# Gates are what the agent must run before it pushes; review_bots lists the bots
+# the PR waits for before it is ready (logins without [bot]; any bot may comment).
+# protected_paths adds to
+# the factory baseline: the files the install step runs are listed because they
+# execute on the PR branch, so a task that needs a new dependency is an owner task.
+spec_source: gsd
+owner: jatwell93
+default_branch: main
+gates:
+  - run: npm test --prefix apps/worker -- --run
+  - run: npm run typecheck --prefix apps/worker
+  - run: npm test --prefix apps/web
+  - run: npm run typecheck --prefix apps/web
+  - run: npm run build --prefix apps/web
+protected_paths:
+  # The install and the gates run these, so they execute on the PR branch.
+  - apps/web/package.json
+  - apps/web/package-lock.json
+  - apps/web/vite.config.ts
+  - apps/web/vitest.config.ts
+  - apps/worker/package.json
+  - apps/worker/package-lock.json
+  - apps/worker/vitest.config.ts
+  # Deploy settings.
+  - apps/web/wrangler.jsonc
+  - apps/worker/wrangler.jsonc
+review_bots: []
+ci_workflows:
+  - CI
+runner:
+  node_version: '22'
+  install: npm ci --prefix apps/web && npm ci --prefix apps/worker

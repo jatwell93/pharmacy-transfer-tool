@@ -118,6 +118,8 @@ Use these entry points:
 - `/gsd:execute-phase` for planned phase work
 
 Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
+
+Exception: a software factory run has no GSD commands. It follows its `run-spec` or `babysit-pr` skill and `AGENTS.md` instead, and builds from the same `.planning/` files. Do not run `/gsd-execute-phase` on a phase the factory is building.
 <!-- GSD:workflow-end -->
 
 
