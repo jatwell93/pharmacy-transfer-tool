@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Plus, Loader2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import StoreCard from '../components/StoreCard';
