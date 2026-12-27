@@ -21,7 +21,7 @@ export default function SignIn() {
           appearance={{
             variables: {
               colorPrimary: '#0F766E',
-              colorText: '#0F172A',
+              colorForeground: '#0F172A',
               colorBackground: '#FFFFFF',
               
             },

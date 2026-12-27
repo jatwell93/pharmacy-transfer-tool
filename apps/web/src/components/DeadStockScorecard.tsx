@@ -162,7 +162,7 @@ function ScorecardBody({ scorecard }: { scorecard: NonNullable<ReturnType<typeof
                 }}
                 formatter={(val) => [formatAUD(Number(val)), 'Dead Stock Value']}
                 labelFormatter={(label) =>
-                  new Date(label).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })
+                  new Date(String(label)).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })
                 }
               />
               <Area
