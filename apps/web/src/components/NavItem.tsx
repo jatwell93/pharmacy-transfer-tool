@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router';
+import { NavLink } from 'react-router';
 
 interface NavItemProps {
   icon: React.ReactNode;
@@ -8,17 +8,9 @@ interface NavItemProps {
   href?: string;
 }
 
+const BASE = 'flex items-center gap-3 min-h-[44px] mx-2 px-3 rounded-md text-sm font-medium';
+
 export default function NavItem({ icon, label, disabled, href = '#' }: NavItemProps) {
-  const className = [
-    'flex items-center gap-1 min-h-[44px] py-2 px-4',
-    'text-[13px] text-[var(--color-text-secondary)]',
-    disabled
-      ? 'opacity-40 cursor-not-allowed pointer-events-none'
-      : 'hover:text-[var(--color-teal)] cursor-pointer',
-  ].join(' ');
-
-  const style = { fontFamily: "'Inter', system-ui, sans-serif" };
-
   const content = (
     <>
       <span aria-hidden="true" className="w-4 h-4 flex-shrink-0">{icon}</span>
@@ -31,8 +23,7 @@ export default function NavItem({ icon, label, disabled, href = '#' }: NavItemPr
       <a
         aria-disabled="true"
         title="Coming soon"
-        className={className}
-        style={style}
+        className={`${BASE} text-[var(--ink-meta)] cursor-not-allowed`}
       >
         {content}
       </a>
@@ -40,8 +31,18 @@ export default function NavItem({ icon, label, disabled, href = '#' }: NavItemPr
   }
 
   return (
-    <Link to={href} className={className} style={style}>
+    <NavLink
+      to={href}
+      end={href === '/'}
+      className={({ isActive }) =>
+        `${BASE} transition-colors ${
+          isActive
+            ? 'bg-[var(--color-teal-50)] text-[var(--color-teal-text)]'
+            : 'text-[var(--ink-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--ink)]'
+        }`
+      }
+    >
       {content}
-    </Link>
+    </NavLink>
   );
 }

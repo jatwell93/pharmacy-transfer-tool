@@ -1,7 +1,7 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 
 // PharmIQ brand hex colours — must be hex literals (CSS variables do not work in SVG fill)
-const CHART_COLOURS = ['#0F766E', '#D97706', '#14B8A6', '#B45309', '#0D5D5A'];
+const CHART_COLOURS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
 
 interface DeadStockChartProps {
   stores: Array<{ name: string; totalUnits: number }>;
@@ -28,7 +28,7 @@ function renderLabel({ cx, cy, midAngle, outerRadius, name, value }: LabelProps)
     <text
       x={x}
       y={y}
-      fill="var(--color-text-secondary)"
+      fill="var(--ink-muted)"
       textAnchor={x > cx ? 'start' : 'end'}
       dominantBaseline="central"
       fontSize={12}
@@ -57,17 +57,17 @@ function CustomTooltip({ active, payload, total }: CustomTooltipProps) {
   return (
     <div
       style={{
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-border-light)',
+        background: 'var(--surface-1)',
+        border: '1px solid var(--hairline-strong)',
         borderRadius: '8px',
-        fontSize: '13px',
-        color: 'var(--color-text-primary)',
+        fontSize: '14px',
+        color: 'var(--ink)',
         padding: '8px 12px',
       }}
     >
       <p style={{ fontWeight: 600, marginBottom: 4 }}>{name}</p>
       <p>{value.toLocaleString()} units</p>
-      <p style={{ color: 'var(--color-text-secondary)' }}>{pct}% of total</p>
+      <p style={{ color: 'var(--ink-muted)' }}>{pct}% of total</p>
     </div>
   );
 }

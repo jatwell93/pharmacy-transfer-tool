@@ -17,11 +17,10 @@ export default function StoreCard({ store, onUploadClick }: StoreCardProps) {
     : store.name;
 
   return (
-    <div className="bg-[var(--color-surface)] border border-[var(--color-border-light)] rounded-lg p-4 flex flex-col gap-3">
+    <div className="bg-[var(--surface-1)] border border-[var(--hairline-strong)] rounded-lg p-4 flex flex-col gap-3">
       <div>
         <h2
-          className="text-base font-semibold text-[var(--color-text-primary)]"
-          style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+          className="text-base font-semibold text-[var(--ink)]"
         >
           {displayName}
         </h2>
@@ -29,8 +28,8 @@ export default function StoreCard({ store, onUploadClick }: StoreCardProps) {
 
       {isIncomplete && (
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#D97706] flex-shrink-0" aria-hidden="true" />
-          <span className="text-[13px] text-[#D97706]">Missing files</span>
+          <span className="w-2 h-2 rounded-full bg-[var(--color-amber)] flex-shrink-0" aria-hidden="true" />
+          <span className="text-sm text-[var(--color-warning-text)]">Missing files</span>
         </div>
       )}
 
@@ -42,8 +41,7 @@ export default function StoreCard({ store, onUploadClick }: StoreCardProps) {
       <button
         type="button"
         onClick={() => onUploadClick(store)}
-        className="mt-auto text-[13px] text-[var(--color-teal)] font-semibold min-h-[44px] px-3 hover:underline cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-[var(--color-teal)] focus-visible:outline-offset-2"
-        style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+        className="mt-auto text-sm text-[var(--color-teal-text)] font-semibold min-h-[44px] px-3 hover:underline cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-[var(--color-teal)] focus-visible:outline-offset-2"
       >
         Upload files
       </button>

@@ -55,14 +55,13 @@ export function PostMatchChart({ results, summary }: PostMatchChartProps) {
         {storeNets.map(({ name, net }) => (
           <div
             key={name}
-            className="rounded-lg border border-[var(--color-border-light)] bg-[var(--color-surface-gray)] p-4"
+            className="rounded-lg border border-[var(--hairline-strong)] bg-[var(--surface-2)] p-4"
           >
-            <p className="text-[12px] text-[var(--color-text-muted)] mb-1 leading-snug">
+            <p className="text-xs text-[var(--ink-meta)] mb-1 leading-snug">
               {name}<br />Net Units Received
             </p>
             <p
-              className={`text-2xl font-semibold ${net >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'}`}
-              style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
+              className={`text-[28px] font-bold ${net >= 0 ? 'text-[var(--color-teal-text)]' : 'text-[var(--color-critical-text)]'}`}
             >
               {net > 0 ? '+' : ''}{Math.round(net).toLocaleString()}
             </p>
@@ -73,7 +72,7 @@ export function PostMatchChart({ results, summary }: PostMatchChartProps) {
       {/* Bar chart — units in/out per store */}
       {hasChartData && (
         <div>
-          <p className="text-[12px] text-[var(--color-text-muted)] mb-2">
+          <p className="text-xs text-[var(--ink-meta)] mb-2">
             Units transferred per store
           </p>
           <div className="min-h-[300px]">
@@ -81,33 +80,33 @@ export function PostMatchChart({ results, summary }: PostMatchChartProps) {
               <BarChart data={chartData} barCategoryGap="20%" barGap={4}>
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke="var(--color-border-light)"
+                  stroke="var(--hairline-strong)"
                 />
                 <XAxis
                   dataKey="store"
-                  tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                 />
                 <YAxis
-                  tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                 />
                 <Tooltip
                   contentStyle={{
-                    background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border-light)',
+                    background: 'var(--surface-1)',
+                    border: '1px solid var(--hairline-strong)',
                     borderRadius: '8px',
-                    fontSize: '13px',
-                    color: 'var(--color-text-primary)',
+                    fontSize: '14px',
+                    color: 'var(--ink)',
                   }}
                 />
                 <Legend />
                 <Bar
                   dataKey="Units Out"
-                  fill="#D97706"
+                  fill="var(--chart-2)"
                   isAnimationActive={false}
                 />
                 <Bar
                   dataKey="Units In"
-                  fill="#0F766E"
+                  fill="var(--chart-1)"
                   isAnimationActive={false}
                 />
               </BarChart>

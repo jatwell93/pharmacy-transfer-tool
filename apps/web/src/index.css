@@ -1,50 +1,82 @@
 @import "tailwindcss";
 
+/* PharmIQ fonts, self-hosted (see brand-identity/fonts.css) */
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/500.css";
+@import "@fontsource/atkinson-hyperlegible-next/600.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "@fontsource/source-code-pro/400.css";
+
+/* PharmIQ tokens. Edit them in the brand repo, not here. */
+@import "../../../brand-identity/design-tokens.css";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  /* Brand */
-  --color-teal:          #0F766E;
-  --color-teal-light:    #14B8A6;
-  --color-teal-dark:     #0D5D5A;
-  --color-amber:         #D97706;
-  --color-navy:          #0F172A;
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
 
-  /* Surface */
-  --color-surface:       #FFFFFF;
-  --color-surface-gray:  #F8FAFC;
-  --color-border-light:  #E2E8F0;
-  --color-border-mid:    #CBD5E1;
+@layer base {
+  body {
+    font-family: var(--font-body);
+    color: var(--ink);
+    background: var(--surface-1);
+    font-variant-numeric: tabular-nums;
+    accent-color: var(--color-teal);
+    caret-color: var(--color-teal-text);
+  }
 
-  /* Text */
-  --color-text-primary:  #0F172A;
-  --color-text-secondary:#475569;
-  --color-text-muted:    #94A3B8;
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
 
-  /* Semantic */
-  --color-success:       #10B981;
-  --color-warning:       #D97706;
-  --color-critical:      #EF4444;
-  --color-info:          #0EA5E9;
+  ::selection {
+    background: var(--color-teal-100);
+    color: var(--ink);
+  }
+
+  :where(a, button, input, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--hairline-focus);
+    outline-offset: 2px;
+  }
+
+  /* Text fields and selects share the brand control outline */
+  :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select) {
+    background: var(--surface-1);
+    color: var(--ink);
+  }
+
+  :where(button:not(:disabled), select, summary) { cursor: pointer; }
 }
 
-:root.dark {
-  /* Surface tokens flip — brand colors stay the same */
-  --color-surface:       #0F172A;   /* Navy — brand dark page bg */
-  --color-surface-gray:  #1E293B;   /* Slate-800 — dark sidebar/cards */
-  --color-border-light:  #334155;   /* Slate-700 — dark dividers */
-  --color-border-mid:    #475569;   /* Slate-600 — dark form fields */
-  --color-text-primary:  #F8FAFC;   /* Near-white — dark headings */
-  --color-text-secondary:#CBD5E1;   /* Slate-300 — dark body text */
-  --color-text-muted:    #64748B;   /* Slate-500 — dark captions */
+/* Inline styles carry the light values; these lift contrast on dark surfaces */
+.dark [data-delta="good"] { color: var(--color-teal-text) !important; }
+.dark [data-delta="bad"] { color: var(--color-critical-text) !important; }
+
+.recharts-default-tooltip {
+  background: var(--surface-1) !important;
+  border-color: var(--hairline-strong) !important;
+  border-radius: var(--radius-md);
+  color: var(--ink);
 }
 
-body {
-  font-family: 'Inter', system-ui, sans-serif;
-  color: var(--color-text-primary);
-  background: var(--color-surface);
+/* Legend and placeholder text must stay readable; the swatch carries the series colour */
+.recharts-legend-item-text { color: var(--ink-muted) !important; }
+::placeholder { color: var(--ink-meta) !important; }
+
+/* Lucide icons at the brand stroke weight */
+.lucide { stroke-width: 1.5; }
+
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .animate-spin { animation-iteration-count: infinite !important; }
 }
