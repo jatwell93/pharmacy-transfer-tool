@@ -1,4 +1,4 @@
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, type PieLabelRenderProps } from 'recharts';
 
 // PharmIQ brand hex colours — must be hex literals (CSS variables do not work in SVG fill)
 const CHART_COLOURS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
@@ -7,22 +7,14 @@ interface DeadStockChartProps {
   stores: Array<{ name: string; totalUnits: number }>;
 }
 
-interface LabelProps {
-  cx: number;
-  cy: number;
-  midAngle: number;
-  outerRadius: number;
-  name: string;
-  value: number;
-}
-
-function renderLabel({ cx, cy, midAngle, outerRadius, name, value }: LabelProps) {
+function renderLabel({ cx, cy, midAngle = 0, outerRadius, name, value }: PieLabelRenderProps) {
   const RADIAN = Math.PI / 180;
   const radius = outerRadius + 30;
   const x = cx + radius * Math.cos(-midAngle * RADIAN);
   const y = cy + radius * Math.sin(-midAngle * RADIAN);
   // Truncate store names longer than 20 chars with ellipsis
-  const displayName = name.length > 20 ? name.slice(0, 20) + '...' : name;
+  const storeName = String(name ?? '');
+  const displayName = storeName.length > 20 ? storeName.slice(0, 20) + '...' : storeName;
 
   return (
     <text
@@ -45,7 +37,7 @@ interface TooltipPayloadEntry {
 
 interface CustomTooltipProps {
   active?: boolean;
-  payload?: TooltipPayloadEntry[];
+  payload?: readonly TooltipPayloadEntry[];
   total: number;
 }
 
@@ -106,7 +98,7 @@ export function DeadStockChart({ stores }: DeadStockChartProps) {
             content={(props) => (
               <CustomTooltip
                 active={props.active}
-                payload={props.payload as TooltipPayloadEntry[] | undefined}
+                payload={props.payload as readonly TooltipPayloadEntry[] | undefined}
                 total={total}
               />
             )}

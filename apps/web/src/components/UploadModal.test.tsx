@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import UploadModal from './UploadModal';
@@ -34,7 +33,7 @@ function makeFile(name = 'ds.csv') {
 
 // Helper: set up fetchApi mock with per-call responses keyed by URL prefix
 function setupFetchMock(responses: Record<string, { ok: boolean; status?: number; json: () => Promise<unknown> }>) {
-  const mockFetchApi = vi.fn(async (endpoint: string) => {
+  const mockFetchApi = vi.fn(async (endpoint: string, _options?: RequestInit) => {
     for (const prefix of Object.keys(responses)) {
       if (endpoint.startsWith(prefix)) {
         const r = responses[prefix];

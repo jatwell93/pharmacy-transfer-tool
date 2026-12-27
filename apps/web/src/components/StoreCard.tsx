@@ -1,4 +1,3 @@
-import React from 'react';
 import { Store } from '../hooks/useStores';
 import FileStatusBadge from './FileStatusBadge';
 

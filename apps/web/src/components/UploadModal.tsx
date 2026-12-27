@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, Info, Loader2 } from 'lucide-react';
 import { useFetch } from '../hooks/useFetch';
 import { Store } from '../hooks/useStores';
