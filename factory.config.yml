@@ -25,7 +25,10 @@ protected_paths:
   # Deploy settings.
   - apps/web/wrangler.jsonc
   - apps/worker/wrangler.jsonc
-review_bots: []
+review_bots:
+  - github-actions
+review_bot_checks:
+  github-actions: ocr / OCR review
 ci_workflows:
   - CI
 runner:
