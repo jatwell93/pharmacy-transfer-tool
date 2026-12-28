@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node \"$FACTORY_DIR/scripts/pr-feedback.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/pr-feedback.js:*)",
+      "Bash(node \"$FACTORY_DIR/scripts/factory-status.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/factory-status.js:*)",
+      "Bash(node \"$FACTORY_DIR/scripts/factory-doctor.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/factory-doctor.js:*)",
+      "Bash(node \"$FACTORY_DIR/scripts/check-no-go.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/check-no-go.js:*)",
+      "Bash(node \"$FACTORY_DIR/scripts/check-ignored.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/check-ignored.js:*)",
+      "Bash(node \"$FACTORY_DIR/scripts/check-change-ids.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/check-change-ids.js:*)",
+      "Bash(node \"$FACTORY_DIR/scripts/babysit-round.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/babysit-round.js:*)",
+      "Bash(node \"$FACTORY_DIR/scripts/factory-check-change.js\":*)",
+      "Bash(node $FACTORY_DIR/scripts/factory-check-change.js:*)",
+      "Bash(node \"$FACTORY_DIR/bin/factory.js\" status:*)",
+      "Bash(node $FACTORY_DIR/bin/factory.js status:*)",
+      "Bash(node \"$FACTORY_DIR/bin/factory.js\" doctor:*)",
+      "Bash(node $FACTORY_DIR/bin/factory.js doctor:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh workflow view:*)",
+      "Bash(gh workflow list:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)"
+    ]
+  }
+}
