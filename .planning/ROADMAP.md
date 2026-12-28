@@ -55,6 +55,7 @@ Milestone audit: [milestones/v1.2-MILESTONE-AUDIT.md](./milestones/v1.2-MILESTON
 - [ ] **Phase 21: FRED Client + Transform + ROU Derivation** — Pure logic layer: fred-client.ts, Zod schema validation, fred-transform.ts (itemsToDeadStockRows + salesToRouRows), store-scoped DELETE, isScript/refund exclusion, configurable ROU window, department-id resolution — all unit-tested in isolation
 - [ ] **Phase 22: Async Job Architecture** — Two-endpoint pattern: POST /fred/sync returns jobId (202), GET /fred/sync/:jobId processes one store per invocation, fred_sync_jobs state machine, partial-failure handling, stale-job expiry — no poll-loop inside a single Worker request
 - [ ] **Phase 23: Sync UI + Source Badges** — On-demand Sync button, client setInterval poll loop, stage-label progress, success/failure feedback, last-synced timestamp, per-store source badges; tier gate verified via Phase 20 backend enforcement
+- [ ] **Phase 24: Health Version**
 
 ## Phase Details
 
@@ -119,6 +120,17 @@ Phase details for Phases 1–19 are archived in the respective milestone files:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 24: Health Version
+
+**Goal:** `GET /api/health` returns the worker's version and the web app shows it to signed-in users. This is the software factory's trial phase and runs before the FRED phases.
+**Requirements**: TBD
+**Depends on:** None
+**Plans:** 2 plans
+
+Plans:
+- [ ] 24-01-PLAN.md — Return the worker version from GET /api/health
+- [ ] 24-02-PLAN.md — Show the API version in the web app sidebar
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -133,3 +145,4 @@ Phase details for Phases 1–19 are archived in the respective milestone files:
 | 21. FRED Client + Transform + ROU Derivation | v1.3 | 0/TBD | Not started | - |
 | 22. Async Job Architecture | v1.3 | 0/TBD | Not started | - |
 | 23. Sync UI + Source Badges | v1.3 | 0/TBD | Not started | - |
+| 24. Health Version | v1.3 | 0/2 | Not started | - |
