@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { UserButton, SignOutButton } from '@clerk/react';
 import { LayoutDashboard, Upload, GitCompare, CreditCard, Settings, LogOut, Sun, Moon, Menu, X } from 'lucide-react';
 import NavItem from './NavItem';
+import { useApiVersion } from '../hooks/useApiVersion';
 import logoFull from '../../../../brand-identity/logo/pharmiq-logo-full.svg';
 import logoReversed from '../../../../brand-identity/logo/pharmiq-logo-reversed.svg';
 
@@ -21,6 +22,7 @@ export default function AppShell({ children }: AppShellProps) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  const apiVersion = useApiVersion();
 
   // Close the narrow-screen drawer after navigating.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -156,6 +158,7 @@ export default function AppShell({ children }: AppShellProps) {
                 <span>Sign out</span>
               </button>
             </SignOutButton>
+            {apiVersion && <p className="px-5 pt-1 text-xs text-[var(--ink-muted)]">API v{apiVersion}</p>}
           </div>
         </aside>
 

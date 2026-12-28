@@ -14,7 +14,7 @@ progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 6
-  completed_plans: 1
+  completed_plans: 3
   percent: 5
 ---
 
@@ -160,6 +160,8 @@ Recent decisions affecting current work:
 - [Phase 20-02]: hexToBytes validates exactly 64 hex chars before any crypto.subtle call — malformed KEK fails closed synchronously
 - [Phase 20-02]: encryptApiKey returns full ciphertext+GCM-auth-tag concatenated as base64 — tag travels with ciphertext, never stored separately
 - [Phase 20-02]: normalizeStores accepts storeNumber/store_number/StoreNumber field aliases — FRED /store shape LOW confidence, defensive aliases required
+- [Phase 24-01]: health.ts uses a named JSON import of `version` from package.json, so only the version string is bundled, not scripts or dependencies
+- [Phase 24-02]: useApiVersion swallows every failure and returns null, so the sidebar label is informational and never breaks the shell
 
 ### Roadmap Evolution
 
