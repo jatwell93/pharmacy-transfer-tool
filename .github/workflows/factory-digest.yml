@@ -23,6 +23,6 @@ concurrency:
 
 jobs:
   digest:
-    uses: jatwell93/software-factory/.github/workflows/factory-digest.yml@a3aef3d23dbc99325c5df8e5eca5e9b2b05793c1
+    uses: jatwell93/software-factory/.github/workflows/factory-digest.yml@87c6a18e61d82904ce300d1ec60093ad0f901088
     with:
-      factory_ref: a3aef3d23dbc99325c5df8e5eca5e9b2b05793c1
+      factory_ref: 87c6a18e61d82904ce300d1ec60093ad0f901088
