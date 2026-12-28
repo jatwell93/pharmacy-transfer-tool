@@ -18,6 +18,7 @@ vi.mock("@hono/clerk-auth", () => ({
 
 import { clerkAuth, requireOrg } from "../middleware/auth";
 import healthRoute from "../routes/health";
+import { version } from "../../package.json";
 
 describe("GET /api/health integration", () => {
   it("returns 200 with orgId in JSON body when authenticated with an active org", async () => {
@@ -45,7 +46,8 @@ describe("GET /api/health integration", () => {
     expect(contentType).toContain("application/json");
 
     // Verify body contains the orgId from the mocked auth state
-    const body = (await res.json()) as { orgId: string };
+    const body = (await res.json()) as { orgId: string; version: string };
     expect(body.orgId).toBe("org_456");
+    expect(body.version).toBe(version);
   });
 });
