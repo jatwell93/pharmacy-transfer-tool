@@ -1,17 +1,21 @@
 ---
-gsd_state_version: 1.0
+gsd_state_version: "1.0"
 milestone: v1.3
-milestone_name: FRED API Integration
+milestone_name: FRED API Integration (Phases 20–23)
+current_phase: 20
+current_phase_name: fred-connection-encrypted-key-storage
 status: executing
 stopped_at: Phase 20 Plan 02 complete; Plan 03 (fred-connection.ts route) is next
-last_updated: "2026-06-19T09:33:00Z"
-last_activity: 2026-06-19 -- Phase 20 Plan 02 complete (fred-crypto + fred-client libs, 7 tests green)
+last_updated: "2026-12-28T01:38:06.175Z"
+last_activity: 2026-12-16
+last_activity_desc: "Completed quick task 261216-jil: Phase 20 code-review fixes (migration 004 must be re-run by hand as neondb_owner)"
+state_head: 7d7ca3dd16efdd64fb47cf2da02613dd1cd14474
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 0
-  total_plans: 4
+  total_plans: 6
   completed_plans: 1
-  percent: 0
+  percent: 5
 ---
 
 # Project State
@@ -30,7 +34,8 @@ Plan: 2 of 4 (Plan 02 complete; Plan 03 next)
 Status: Executing Phase 20 — Plan 02 complete
 Last activity: 2026-12-16 - Completed quick task 261216-jil: Phase 20 code-review fixes (migration 004 must be re-run by hand as neondb_owner)
 
-Progress: ░░░░░░░░░░ 0% (0/4 phases)
+Progress: [█░░░░░░░░░] 5% (0/5 phases)
+Also planned: Phase 24 (Health Version) — 2 plans
 
 ## v1.3 Phases
 
@@ -161,6 +166,7 @@ Recent decisions affecting current work:
 - Phase 10 added: fix schema.sql + .dev.vars.example + webhook.test.ts failure + subscriptions.status DEFAULT naming
 - v1.2 Phases 16–19 added: department/ranged parsing, table filters, EE export, scorecard
 - v1.3 Phases 20–23 added: FRED API integration (2026-06-18)
+- Phase 24 added: Health Version
 
 ### Pending Todos
 

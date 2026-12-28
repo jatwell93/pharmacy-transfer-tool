@@ -128,8 +128,15 @@ Phase details for Phases 1–19 are archived in the respective milestone files:
 **Plans:** 2 plans
 
 Plans:
+**Wave 1**
 - [ ] 24-01-PLAN.md — Return the worker version from GET /api/health
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 24-02-PLAN.md — Show the API version in the web app sidebar
+
+**Cross-cutting constraints:** <!-- gsd:generated -->
+- D-03: the plan runs from start to finish with no checkpoint
+- D-06: no protected path is edited
 
 ## Progress
 
