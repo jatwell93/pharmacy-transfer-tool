@@ -1,223 +1,234 @@
+---
+last_mapped_commit: db9c13b7c0d3da8b9b77f3e426882897e710dea2
+last_mapped_at: 2026-12-28
+---
 # Codebase Concerns
 
-**Analysis Date:** 2026-03-27
+**Analysis Date:** 2026-12-28
+
+## Tech Debt
+
+**Non-atomic upload writes (ROU, dead stock, snapshot):**
+- Issue: `withOrgContext` runs exactly one query per transaction, so the upload route issues separate transactions for `DELETE FROM rou_data`, the bulk `INSERT ... UNNEST`, `DELETE FROM dead_stock`, its bulk insert, and the snapshot upsert. The code comments acknowledge this (ATOMICITY NOTE F4).
+- Files: `apps/worker/src/routes/upload.ts` (ROU delete at ~line 211, insert ~line 218; dead-stock delete ~line 287; snapshot upsert ~line 325), `apps/worker/src/db/client.ts`
+- Impact: If the INSERT fails after the DELETE succeeds, the store's previous ROU or dead-stock data is gone and the store silently has no data for matching. A failed upload can therefore destroy good data, not just fail to add new data.
+- Fix approach: Extend `withOrgContext` (or add a sibling helper) to accept multiple statements in one `sql.transaction([...])` call, as `match.ts` already does inline. Wrap each store's delete+insert+snapshot in one transaction.
+
+**Duplicated transaction and claims boilerplate:**
+- Issue: The `set_config('request.jwt.claims', ...)` pattern and the `neon(dbUrl)` direct-call pattern are repeated across `match.ts`, `webhook.ts`, and `billing.ts`, alongside the `withOrgContext` helper. Some call sites bypass the helper for reasons documented only in comments.
+- Files: `apps/worker/src/routes/match.ts`, `apps/worker/src/routes/webhook.ts`, `apps/worker/src/routes/billing.ts`, `apps/worker/src/db/client.ts`
+- Impact: Easy to forget RLS context on a new query. Divergent handling of errors and claims.
+- Fix approach: Add a multi-statement helper to `db/client.ts` and route all tenant queries through it.
+
+**Hand-applied SQL migrations with no runner:**
+- Issue: `apps/worker/src/db/schema.sql` and the numbered files in `apps/worker/src/db/migrations/` are applied by hand. Nothing records which migrations ran in a given environment.
+- Files: `apps/worker/src/db/schema.sql`, `apps/worker/src/db/migrations/001-add-store-number.sql` through `004-fred-integration.sql`
+- Impact: Environments can drift from the code. A new deploy can reference columns that a given database does not have (for example `is_ranged` and `reporting_period` were added via later migrations).
+- Fix approach: Adopt a migration tool or a `schema_migrations` table, and make `schema.sql` reflect the latest state.
+
+**Plan-limit values duplicated in logic:**
+- Issue: Tier names are checked as literal strings in several places (`'paid'` mapped to `'pro'` in `match.ts`, a `'free' | 'pro' | 'enterprise'` ternary for `upgrade_to` repeated in `match.ts`, and the default `'pro'` in the webhook).
+- Files: `apps/worker/src/routes/match.ts`, `apps/worker/src/routes/webhook.ts`, `apps/worker/src/lib/plans.ts`
+- Impact: Adding a tier requires edits in several files, and legacy `paid` rows keep leaking into logic.
+- Fix approach: Centralise the tier-to-upgrade mapping and the legacy `paid` normalisation in `lib/plans.ts`.
+
+**Client-side cost storage in localStorage:**
+- Issue: Cost-of-stock values entered by the user are persisted in browser `localStorage`, keyed by org and store.
+- Files: `apps/web/src/components/CostReport.tsx` (around lines 46 and 102)
+- Impact: Values are per-browser and lost on a device change or cleared storage. They are not visible to other members of the same org, which is inconsistent with the server-side multi-tenant model.
+- Fix approach: Persist these values through the worker in a tenant-scoped table, or document the limitation in the UI.
+
+**Lint suppressions on effect dependencies:**
+- Issue: `react-hooks/exhaustive-deps` is disabled inline in two places.
+- Files: `apps/web/src/components/UploadModal.tsx` (line ~128), `apps/web/src/pages/BillingPage.tsx` (line ~102)
+- Impact: Stale closures are possible if the suppressed dependencies change.
+- Fix approach: Make the dependencies explicit or move the logic into a handler.
+
+**Oversized page component:**
+- Issue: `MatchPage.tsx` is about 1,200 lines with about 22 `useState`/`useEffect` calls, mixing data fetching, filtering, and presentation.
+- Files: `apps/web/src/pages/MatchPage.tsx`
+- Impact: Hard to change safely; feeds the fragile-area concern below.
+- Fix approach: Extract the filter state and results table into hooks and sub-components (`apps/web/src/hooks/useMatchRun.ts` already exists as a starting point).
+
+## Known Bugs
+
+**Stripe events marked processed before handling completes:**
+- Symptoms: If a webhook handler throws after the `processed_webhook_events` insert succeeds, Stripe retries the event, the dedupe insert returns no row, and the handler returns 200 without re-applying the change. The subscription update is then lost permanently.
+- Files: `apps/worker/src/routes/webhook.ts` (dedupe insert near the top of the handler; the handler body writes to `subscriptions` afterwards)
+- Trigger: A transient Neon error during the `subscriptions` upsert or update.
+- Workaround: Manually correct the `subscriptions` row from the Stripe dashboard.
+- Fix approach: Record the event as processed only after its DB writes succeed, in the same transaction as the writes. Alternatively delete the dedupe row on failure.
+
+**Match run consumes quota before the run can fail:**
+- Symptoms: The `usage_meters` counter is incremented before the dead-stock and ROU data are fetched and the match is computed. If those steps fail, the handler returns 500 and the user has used a run.
+- Files: `apps/worker/src/routes/match.ts` (usage increment ~Step 3; the 500 catch at the end of the handler)
+- Trigger: A database error while loading `dead_stock` or `rou_data`, or an exception in `matchTransfers`.
+- Workaround: None in-app. Reset the count in `usage_meters` manually.
+- Fix approach: Decrement on failure, or move the increment to after the results are built and before the response is returned.
+
+**Store-count gate and run increment are not atomic:**
+- Symptoms: Two concurrent match requests from the same org can both pass the store-count check before either increments usage.
+- Files: `apps/worker/src/routes/match.ts` (Step 2 store gate and Step 3 increment are separate transactions)
+- Trigger: Double-click or two browser tabs.
+- Workaround: None.
+- Fix approach: Combine the gate and the increment into one transaction, or enforce the limit in the same atomic statement.
+
+**Tier from Stripe metadata written without validation:**
+- Symptoms: `checkout.session.completed` writes `session.metadata.plan_tier` directly into `subscriptions.plan_tier` with a fallback of `'pro'`. There is no whitelist check.
+- Files: `apps/worker/src/routes/webhook.ts` (checkout handler)
+- Trigger: Only if metadata is set with an unexpected value. Stripe metadata is server-set in `billing.ts`, so the practical risk is low.
+- Workaround: None.
+- Fix approach: Validate against `'pro' | 'enterprise'` before writing.
+
+## Security Considerations
+
+**FRED base URL points to a QAT environment in the deployed config:**
+- Risk: `FRED_API_BASE_URL` in the deployed `wrangler.jsonc` targets `api-qat.fred.com.au`. If production is later expected to use the live FRED API, this is an easy-to-miss misconfiguration. The config also states that per-org `base_url` values must never be used as request targets, which protects against SSRF but depends on developers respecting that comment.
+- Files: `apps/worker/wrangler.jsonc`, `apps/worker/src/lib/fred-client.ts` (comment near line 48), `apps/worker/src/db/migrations/004-fred-integration.sql`
+- Current mitigation: Comments in `wrangler.jsonc` and `fred-client.ts`. The client reads the base URL from `c.env` only.
+- Recommendations: Add a test that asserts the request target equals `c.env.FRED_API_BASE_URL`. Make environment selection explicit in a named wrangler environment.
+
+**FRED integration code is not wired to any route:**
+- Risk: `lib/fred-client.ts` and `lib/fred-crypto.ts` are implemented and tested, but no file in `apps/worker/src/routes/` imports them. The `fred_connections` table exists, but no endpoint stores or uses an encrypted key. Nothing currently exercises the KEK path end to end.
+- Files: `apps/worker/src/lib/fred-client.ts`, `apps/worker/src/lib/fred-crypto.ts`, `apps/worker/src/index.ts` (no FRED route mounted)
+- Current mitigation: AES-GCM with the org id bound as additional authenticated data, and a 64-hex-character check on the KEK.
+- Recommendations: Before a route is added, decide the production authorization model. The memory notes describe a consent-mediated, admin-only flow that differs from the paste-a-key QAT approach. Add a KEK rotation plan, since `kek_version` exists but no rotation code does.
+
+**Secrets and runtime bindings typed loosely:**
+- Risk: Bindings are declared in `apps/worker/src/types.ts` as plain `string`. A missing `FRED_ENCRYPTION_KEY` or `STRIPE_PRICE_ID_*` value is only detected at call time.
+- Files: `apps/worker/src/types.ts`, `apps/worker/src/routes/billing.ts`, `apps/worker/src/routes/webhook.ts`
+- Current mitigation: `hexToBytes` throws on a malformed KEK. Other values are not checked.
+- Recommendations: Validate required bindings once at worker startup, or in a middleware that returns 500 with a clear message.
+
+**Public Stripe webhook route with no rate limit:**
+- Risk: `POST /stripe/webhook` is mounted before auth. Signature verification happens first, which limits abuse, but each request still performs a Stripe client construction and, for valid signatures, DB writes.
+- Files: `apps/worker/src/index.ts` (mount order), `apps/worker/src/routes/webhook.ts`
+- Current mitigation: `constructEventAsync` signature verification before any DB access.
+- Recommendations: Keep the mount order (required, documented). Consider a Cloudflare rate-limiting rule on the path.
+
+**Error detail leakage in auth:**
+- Risk: The Clerk middleware catch logs the full error and returns a generic 401, which is good. Route catch blocks log `console.error` with full error objects, which can include SQL text in Neon error messages.
+- Files: `apps/worker/src/middleware/auth.ts`, `apps/worker/src/routes/match.ts`, `apps/worker/src/routes/billing.ts`, `apps/worker/src/routes/upload.ts`
+- Current mitigation: Responses return generic messages. Wrangler observability is enabled (`apps/worker/wrangler.jsonc`), so logs are retained.
+- Recommendations: Log error names and codes, not full objects, in tenant-scoped handlers.
+
+**Upload size check only on the file, not the body:**
+- Risk: The 5 MB limit is checked per `File` (`f.size > MAX_BYTES`) after the multipart body is parsed. Oversized multipart bodies are parsed in full before the check.
+- Files: `apps/worker/src/routes/upload.ts` (line ~64 and ~129)
+- Current mitigation: Per-file size check and the Workers request body limit.
+- Recommendations: Check `Content-Length` before calling `c.req.formData()`.
+
+## Performance Bottlenecks
+
+**Full-table reads on every match run:**
+- Problem: `POST /api/match` loads all `dead_stock` and `rou_data` rows for the org into memory, then filters by store name in JavaScript.
+- Files: `apps/worker/src/routes/match.ts` (the two `withOrgContext` SELECTs and the `storeFilter` filters)
+- Cause: The store filter is applied after the query rather than in SQL. Matching runs once per dead-stock store over the full ROU set.
+- Improvement path: Push the `storeFilter` into the SQL `WHERE`. Index `(org_id, store_id)` on `rou_data` and `dead_stock`. Build the SKU index once across stores rather than per store in `apps/worker/src/matcher.ts` callers.
+
+**Row-by-row SKU matching inside each store loop:**
+- Problem: `matchTransfers` builds a SKU index from the full ROU list on every call, and the route calls it once per dead-stock store.
+- Files: `apps/worker/src/matcher.ts` (`skuIndex` construction near line 166), `apps/worker/src/routes/match.ts` (per-store loop)
+- Cause: The index is rebuilt for each store with the same ROU data.
+- Improvement path: Build the index once in the route and pass it in, or change `matchTransfers` to accept a pre-built index.
+
+**Bulk inserts build large array parameters:**
+- Problem: Upload converts every parsed row into parallel arrays and sends them in one `UNNEST` statement.
+- Files: `apps/worker/src/routes/upload.ts` (ROU and dead-stock inserts)
+- Cause: No chunking. Within the 5 MB file limit this is probably fine, but the parameter payload grows with file size.
+- Improvement path: Chunk inserts (for example 2,000 rows per statement) if larger exports appear.
+
+## Fragile Areas
+
+**Upload route ordering and partial state:**
+- Files: `apps/worker/src/routes/upload.ts`
+- Why fragile: The handler performs ROU, dead-stock, and snapshot writes in sequence with no transaction, and each step depends on the previous one succeeding. The comments explain the chosen ordering, but a change to any step can silently change the failure mode.
+- Safe modification: Make any change behind a test that forces a failure at each step. Existing tests are in `apps/worker/src/__tests__/upload.test.ts`.
+- Test coverage: Happy paths and validation errors are covered. Mid-sequence failure leaving partial data is not.
+
+**Webhook idempotency and ordering:**
+- Files: `apps/worker/src/routes/webhook.ts`
+- Why fragile: Dedupe, business logic, and response code are interleaved. A new event type added below the dedupe insert inherits the lost-event bug above.
+- Safe modification: Move the dedupe insert into the same transaction as the writes before adding new event types.
+- Test coverage: `apps/worker/src/__tests__/webhook.test.ts` covers signature and basic event handling. It does not cover handler failure after dedupe.
+
+**Matcher algorithm:**
+- Files: `apps/worker/src/matcher.ts`, `apps/worker/src/ALGORITHM-SPEC.md`
+- Why fragile: Ranged-first sort, months-cover cap, and cost fallbacks interact. Changes need to match the spec file.
+- Safe modification: Update `ALGORITHM-SPEC.md` and `apps/worker/src/__tests__/matcher.test.ts` together.
+- Test coverage: Unit tests exist for the matcher. Interactions across multiple stores are covered only through `match.test.ts`.
+
+**Stripe subscription lookup fallbacks:**
+- Files: `apps/worker/src/routes/webhook.ts` (`customer.subscription.updated` and `.deleted` handlers)
+- Why fragile: Org resolution falls back from Stripe metadata to a DB lookup by subscription id, then by customer id. If the DB lookup misses, the update is silently skipped and no error is raised.
+- Safe modification: Log when org resolution fails, and add a test for each fallback path.
+
+## Scaling Limits
+
+**Single-plan limits in code:**
+- Current capacity: Free allows 1 match run per month and 3 stores; Pro allows 10 runs and 10 stores; Enterprise is unlimited (`apps/worker/src/lib/plans.ts`).
+- Limit: Checked only at match time. A free org can upload more than 3 stores, and only the match is rejected.
+- Scaling path: Decide whether upload should enforce the store cap as well. Keep the limits in `plans.ts` as the single source.
+
+**Neon HTTP driver for every request:**
+- Current capacity: Each `withOrgContext` call creates a new `neon()` client (`apps/worker/src/db/client.ts`).
+- Limit: Many small transactions per request, which adds round trips. Matters most for upload.
+- Scaling path: Reuse one client per request, and batch statements where the transaction helper allows it.
+
+## Dependencies at Risk
+
+**SheetJS (`xlsx`) for XLSX parsing:**
+- Risk: The `xlsx` package is parsed from user-supplied files. Historical advisories have affected SheetJS parsing of crafted files, and it is not maintained on the npm registry in the same way as mainstream packages.
+- Impact: A crafted XLSX upload could cause a crash or resource use in the worker.
+- Migration plan: Pin the version, keep the 5 MB upload cap, and consider a maintained parser (for example ExcelJS) or CSV-only uploads for FRED exports if the XLSX format is not required. Verify current advisories with `npm audit --prefix apps/worker`.
+
+**Pinned `xlsx` with unknown patch level:**
+- Risk: The worker and web app can depend on different releases of shared libraries. Check both `apps/worker/package.json` and `apps/web/package.json` before relying on the same behaviour.
+- Impact: Divergent parsing if the web app ever parses files client-side.
+- Migration plan: Keep parsing in the worker only.
+
+## Missing Critical Features
+
+**No automated database migration on deploy:**
+- Problem: Migrations in `apps/worker/src/db/migrations/` are applied manually, and CI does not verify the schema.
+- Blocks: Safe, repeatable deploys and environment parity checks.
+
+**No end-to-end test of the upload-to-match flow:**
+- Problem: Worker tests mock the database. Web tests mock the API.
+- Blocks: Catching RLS policy regressions and SQL errors before deploy.
+
+## Test Coverage Gaps
+
+**Partial-write failure in upload:**
+- What's not tested: A failure in the second or third write of `upload.ts` leaves the earlier writes committed.
+- Files: `apps/worker/src/routes/upload.ts`, `apps/worker/src/__tests__/upload.test.ts`
+- Risk: Silent data loss for a store, as described under Tech Debt.
+- Priority: High
+
+**Webhook handler failure after dedupe:**
+- What's not tested: A DB error inside the event handler, followed by a Stripe retry.
+- Files: `apps/worker/src/routes/webhook.ts`, `apps/worker/src/__tests__/webhook.test.ts`
+- Risk: Subscription changes lost permanently.
+- Priority: High
+
+**Concurrent match runs:**
+- What's not tested: Two simultaneous `POST /api/match` calls against the same org near the usage limit.
+- Files: `apps/worker/src/routes/match.ts`, `apps/worker/src/__tests__/match.test.ts`
+- Risk: Limit bypass for free and pro tiers.
+- Priority: Medium
+
+**RLS policies:**
+- What's not tested: That a query with a different `org_id` in claims returns no rows for every tenant table.
+- Files: `apps/worker/src/db/schema.sql`
+- Risk: Cross-tenant data exposure if a policy is missing on a new table.
+- Priority: High
+
+**Web components with large logic:**
+- What's not tested: `apps/web/src/pages/MatchPage.tsx` has only a gate test (`MatchPage.ee-gate.test.tsx`). Filtering and results rendering are untested.
+- Files: `apps/web/src/pages/MatchPage.tsx`
+- Risk: Regressions in the primary user flow.
+- Priority: Medium
 
 ---
 
-## Security Issues
-
-**No Authentication or Authorization on Any Endpoint:**
-- Both API endpoints in `stock_transfer_project/api/views.py` are decorated with `@csrf_exempt` and have zero authentication checks.
-- `upload_sales_data` (line 47) and `find_transfer_matches` (line 96) accept POST requests from anyone.
-- Any user who can reach the backend can wipe and replace the entire sales database by POSTing to `/api/upload-sales/`.
-- There is no user login, API key, token, or session requirement.
-- Fix: Add Django REST Framework token auth or Firebase token verification before processing requests.
-
-**`DEBUG = True` Hard-Coded in Settings:**
-- `stock_transfer_project/stock_transfer_project/settings.py` line 28: `DEBUG = True` with no environment-variable override.
-- In DEBUG mode Django exposes full stack traces, SQL queries, and internal configuration to any user who triggers a 500 error.
-- Fix: Change to `DEBUG = os.environ.get('DJANGO_DEBUG', 'False') == 'True'`.
-
-**Insecure Default SECRET_KEY Present in Source:**
-- `settings.py` line 25 contains a fallback insecure key: `'django-insecure-3@5_i!$i182&fsonrg91zuy536$b__aw@&-)!c71&ehn$-ntk_'`
-- If `DJANGO_SECRET_KEY` env var is not set in production, this literal key is used, compromising session security and CSRF tokens.
-- Fix: Remove the fallback entirely — raise `ImproperlyConfigured` if the env var is absent.
-
-**`ALLOWED_HOSTS = []` (Empty List):**
-- `settings.py` line 30: `ALLOWED_HOSTS = []`
-- An empty list combined with `DEBUG = True` silently allows all hosts during development. If DEBUG is ever toggled off without updating this, the app will reject all requests.
-- Fix: Set `ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')`.
-
-**No File Upload Validation (Type or Size):**
-- `views.py` accepts any file uploaded as `sales_file` or `dead_stock_file`. No MIME type verification, no file size cap.
-- A malicious user could upload a multi-gigabyte file and cause the server to run out of memory attempting to load it into a pandas DataFrame.
-- Fix: Check file size before reading (reject if > configured limit, e.g. 50 MB), and validate the content-type header.
-
-**PDF Libraries Loaded from CDN at Runtime:**
-- `dead-stock-tranfer-app/src/App.js` lines 186–200 dynamically inject `<script>` tags pointing to `cdnjs.cloudflare.com` for jsPDF.
-- If the CDN is unavailable or the URL is compromised (supply chain attack), PDF export silently fails or executes attacker-controlled code.
-- Fix: Bundle jsPDF and jsPDF-AutoTable as proper npm dependencies; remove the dynamic script injection.
-
-**Firebase SDK Installed but Not Used in Application Logic:**
-- `dead-stock-tranfer-app/package.json` includes `"firebase": "^11.9.1"` and `src/firebase-config.js` exists, but `App.js` never imports or uses Firebase.
-- This is dead dependency weight — and if Firebase were accidentally activated without proper rules, it could expose a Firestore or Storage bucket.
-- Fix: Remove the firebase package and `firebase-config.js` until Firebase functionality is intentionally implemented.
-
----
-
-## Technical Debt
-
-**`App.js` is a Single 344-Line God Component:**
-- `dead-stock-tranfer-app/src/App.js` contains the entire application: state management, API calls, PDF export, filtering, sorting, virtualized table, admin view, user view, and all UI rendering.
-- No components are extracted to separate files (compare the `src/` directory which only contains `App.js`, `App.css`, `App.test.js`, and config files).
-- Impossible to unit-test individual pieces. Adding features requires navigating the full file.
-- Fix: Extract `VirtualizedTable`, `FileUploader`, `AdminView`, `UserView`, and `exportToPDF` into separate component/utility files.
-
-**Store List Is Hard-Coded in Frontend:**
-- `App.js` line 49: `const [stores] = useState(['Balwyn', 'Carnegie', 'Sunshine', 'Trentham']);`
-- Adding or renaming a store requires a code change and redeployment. The backend has no concept of a store registry.
-- Fix: Derive the store list from the uploaded sales data or expose a `/api/stores/` endpoint.
-
-**`API_BASE_URL` Hard-Coded as a Literal:**
-- `App.js` line 76: `const API_BASE_URL = 'http://127.0.0.1:8000/api';`
-- This is a component-level constant, not an environment variable. Any deployment pointing to a non-localhost backend requires a source code change.
-- Fix: Move to `process.env.REACT_APP_API_BASE_URL` and document it in `.env.example`.
-
-**Broad `except Exception as e` Catches in Backend:**
-- `views.py` lines 90 and 186 catch all exceptions and return a generic HTTP 500 with `str(e)`.
-- This hides distinct failure modes (encoding error vs. missing column vs. DB error) behind a single message and prevents targeted error recovery.
-- Fix: Catch specific exceptions (`pd.errors.EmptyDataError`, `KeyError`, `ValueError`, `DatabaseError`) with tailored error responses.
-
-**`Sale.objects.all().delete()` on Every Sales Upload:**
-- `views.py` line 70 deletes the entire sales table before importing new data.
-- There is no transaction wrapping this operation: if the import fails midway, the database is left empty.
-- Fix: Wrap the delete + bulk_create in `transaction.atomic()`.
-
-**`inplace=True` on Shared DataFrame in `normalize_headers`:**
-- `views.py` line 44: `df.rename(columns=canonical_map, inplace=True)` mutates the passed DataFrame.
-- pandas is deprecating `inplace=True` patterns; this also makes the function a side-effectful mutator rather than a pure transform.
-- Fix: Return `df.rename(columns=canonical_map)` and assign the result at the call site.
-
-**Requirements Specify Overly Broad Django Version Range:**
-- `stock_transfer_project/requirements.txt` line 1: `Django>=3.2,<5.0` but the actual installed version is Django 5.2.3 (per `settings.py` docstring). This range excludes the actual runtime version.
-- Fix: Pin to `Django>=5.2,<6.0` or pin the exact tested version.
-
----
-
-## Performance Concerns
-
-**Row-by-Row Python Loop for Building ORM Objects:**
-- `views.py` lines 73–84 iterate over every DataFrame row in pure Python to construct `Sale` objects. For large files (tens of thousands of rows) this is significantly slower than vectorized pandas operations.
-- The loop is followed by `bulk_create` (good), but the construction loop itself is the bottleneck.
-- Fix: Use `df.apply` or vectorized column operations to build the list faster, or consider `django-pandas` for ORM integration.
-
-**`find_header_row` Scans Every Row with Python Iteration:**
-- `views.py` lines 24–29: `find_header_row` iterates over all rows in the DataFrame with `df.iterrows()` until it finds the header row.
-- For files with thousands of rows before the header, this is slow. The header row is almost always near the top.
-- Fix: Add an early-exit limit (e.g., scan only the first 20 rows) and break out immediately on a match.
-
-**Virtualized Table `visibleRowCount` Calculated After Render:**
-- `dead-stock-tranfer-app/src/App.js` line 28: `containerRef.current ? Math.ceil(containerRef.current.clientHeight / rowHeight) : 0`
-- On first render `containerRef.current` is null, so `visibleRowCount` is 0 and no rows render until a scroll event occurs.
-- Fix: Use a `useLayoutEffect` or an initial estimate for visible row count to ensure rows render immediately.
-
----
-
-## Scalability Risks
-
-**SQLite as the Production Database:**
-- `settings.py` lines 80–85: SQLite (`db.sqlite3`) is the only configured database. SQLite does not support concurrent writes — simultaneous uploads from two users will cause write conflicts or data corruption.
-- The database file is committed to the repo (observed in the directory listing), meaning production data could be accidentally overwritten.
-- Fix: Migrate to PostgreSQL or another multi-writer database before any multi-user deployment. Add `db.sqlite3` to `.gitignore`.
-
-**Single-Tenant Design with Full Table Delete:**
-- The application has no concept of users or organisations. All stores share one global sales dataset. One admin upload overwrites data for all users simultaneously.
-- Fix: Add a user/organisation model and scope sales data per tenant, or at minimum add a lock/confirmation mechanism around the destructive upload.
-
-**No Rate Limiting or Request Queuing:**
-- The two upload endpoints process files synchronously within the HTTP request. There is no queue, worker, or timeout. A large file upload will block the Django thread for the duration of processing.
-- Fix: Move file processing to a background task (Celery, Django-Q, or similar) and return a job ID for polling.
-
----
-
-## Missing Features / Incomplete Work
-
-**Zero Backend Tests:**
-- `stock_transfer_project/api/tests.py` contains only the auto-generated stub (`# Create your tests here.`). The `TestCase` import is flagged as unused by ruff.
-- The matching algorithm, header normalisation, sell-through calculation, and database operations are entirely untested.
-- Per `DEVELOPMENT_TODOS.md` Task 4.2: target is >80% coverage for `api/views.py`. Status: Not Started.
-
-**Zero Frontend Tests:**
-- `dead-stock-tranfer-app/src/App.test.js` exists but likely contains only the CRA default smoke test.
-- No tests for sorting, filtering, selection state, PDF export, or file upload handler.
-
-**CSV/Excel Export Not Implemented:**
-- `DEVELOPMENT_TODOS.md` Task 3.3 (Status: Not Started): users can only export to PDF. CSV and Excel export are not available.
-- The PDF export itself uses a CDN-loaded library (see Security Issues above).
-
-**Enhanced Filtering Not Implemented:**
-- `DEVELOPMENT_TODOS.md` Task 6.1 (Status: Not Started): no filter by store, no filter by sell-through range, no filter by minimum ROU. Filter settings are not persisted to `localStorage`.
-
-**Audit / History Tracking Not Implemented:**
-- `DEVELOPMENT_TODOS.md` Task 6.3 (Status: Not Started): no log of uploads, transfers, or user actions. No audit trail for compliance or debugging.
-
-**Multi-Store Comparison View Not Implemented:**
-- `DEVELOPMENT_TODOS.md` Task 6.4 (Status: Not Started): no way to visualise stock levels across all stores for a given SKU.
-
-**Firebase Integration Incomplete:**
-- `firebase-config.js` and the `firebase` npm package exist but nothing in the application imports or uses Firebase. Authentication, cloud storage, and real-time features are not implemented.
-
----
-
-## Infrastructure Concerns
-
-**No Production Deployment Configuration:**
-- There is no `Dockerfile`, `docker-compose.yml`, `Procfile`, `gunicorn` configuration, or cloud deployment manifest anywhere in the project.
-- `DEBUG = True` and `ALLOWED_HOSTS = []` confirm the backend has never been hardened for production.
-
-**No WSGI/ASGI Production Server:**
-- The only way to run the backend is `python manage.py runserver`, which is explicitly unsupported for production by Django's documentation.
-- Fix: Add `gunicorn` or `uvicorn` to requirements and document a production start command.
-
-**No HTTPS Configuration:**
-- `CORS_ALLOWED_ORIGINS` in `settings.py` lines 129–132 only lists `http://` origins. No HTTPS variants are configured.
-- Django's `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, and `CSRF_COOKIE_SECURE` settings are absent.
-
-**No Static File Serving Setup:**
-- `STATIC_URL = 'static/'` is set but `STATIC_ROOT` is not defined. Running `collectstatic` for production deployment will fail.
-
-**Frontend Build Not Documented or Automated:**
-- There is no CI pipeline, build script, or deployment guide explaining how to build the React app and serve it. The `react-scripts` version (5.0.1) is pinned but the overall toolchain setup is undocumented.
-
-**`.env` Files Present in Repo (Potential):**
-- The working directory listing shows `.env`, `.env.example`, and `.env.local` all present in `dead-stock-tranfer-app/`. If `.env` or `.env.local` contain real credentials and are not in `.gitignore`, they risk being committed.
-
----
-
-## Data Concerns
-
-**`db.sqlite3` Committed to Repository:**
-- The SQLite database file is present at `stock_transfer_project/db.sqlite3`. If this contains real pharmacy stock data, it represents a data leak vector via version control.
-- Fix: Add `db.sqlite3` to `.gitignore` immediately. Confirm no real data is in the current file.
-
-**No Input Sanitisation on `origin_store`:**
-- `views.py` line 103: `origin_store = request.POST.get('store')` is used directly in a Django ORM `.exclude(store__iexact=origin_store)` query.
-- Django's ORM parameterises queries (no SQL injection risk), but the value is never validated against known stores. An attacker could submit any string and silently get different result sets.
-- Fix: Validate `origin_store` against a known store list before use.
-
-**`is_ranged` Parsing Is Brittle:**
-- `views.py` line 82: `is_ranged=str(row['Ranged']).strip().lower() == 'checked'`
-- Only the exact string `"checked"` sets this to `True`. Any other truthy representation (`"yes"`, `"true"`, `"1"`, `"Y"`) is silently treated as `False`. This can cause valid ranged items to be ranked lower in suggestions.
-- Fix: Accept a broader set of truthy values: `{'checked', 'yes', 'true', '1', 'y'}`.
-
-**`or 0.0` Masking NaN in ROU and Cost:**
-- `views.py` line 81: `pd.to_numeric(row['ROU Value'], errors='coerce') or 0.0`
-- `pd.to_numeric(..., errors='coerce')` returns `NaN` for bad values. In Python, `NaN or 0.0` evaluates to `0.0` (because `NaN` is truthy in Python's boolean context). This silently sets bad ROU values to 0 rather than surfacing the data quality problem.
-- Same pattern on line 133 for cost. Use `pd.isna()` checks or `fillna(0.0)` explicitly.
-
-**No Migration History for `description` Field:**
-- `models.py` line 14 adds a `description` field with comment "Added for potential future use." If migrations were generated after initial deployment, existing databases may be missing this column and will error on queries.
-- Verify that `0001_initial.py` (the only migration) includes this field.
-
----
-
-## Priority Issues
-
-**1. No Authentication — Highest Risk**
-The backend has zero access control. Any network-reachable user can wipe the sales database and read all dead stock matching results. This must be addressed before any non-local deployment. File: `stock_transfer_project/api/views.py` lines 46, 95.
-
-**2. `DEBUG = True` and Insecure `SECRET_KEY` Fallback**
-The application cannot be safely deployed in its current state. Stack traces and internal config are exposed on errors. File: `stock_transfer_project/stock_transfer_project/settings.py` lines 25, 28.
-
-**3. No Transaction Around Destructive Sales Import**
-`Sale.objects.all().delete()` followed by `bulk_create` is not atomic. A parsing error mid-import leaves the database empty, breaking the entire application until a successful re-upload. File: `stock_transfer_project/api/views.py` line 70.
-
-**4. SQLite in Production — Data Integrity and Concurrency**
-SQLite cannot handle concurrent writes and should never be used as a multi-user production database. `db.sqlite3` is also potentially committed to source control. File: `stock_transfer_project/stock_transfer_project/settings.py` lines 80–85, `stock_transfer_project/db.sqlite3`.
-
-**5. Zero Test Coverage**
-The matching algorithm, header normalisation logic, and sell-through calculation are the core business logic of this application and are completely untested. Any future change to `views.py` has no safety net. Files: `stock_transfer_project/api/tests.py` (empty stub), `dead-stock-tranfer-app/src/App.test.js`.
-
----
-
-*Concerns audit: 2026-03-27*
+*Concerns audit: 2026-12-28*

@@ -1,177 +1,213 @@
+---
+last_mapped_commit: db9c13b7c0d3da8b9b77f3e426882897e710dea2
+last_mapped_at: 2026-12-28
+---
 # Codebase Structure
 
-**Analysis Date:** 2026-03-27
+**Analysis Date:** 2026-12-28
 
-## Root Layout
+## Directory Layout
 
 ```
 pharmacy-transfer-tool/
-├── dead-stock-tranfer-app/     # React frontend (Create React App)
-├── stock_transfer_project/     # Django REST API backend
-├── brand-identity-pharma-apps/ # Brand identity docs and assets (non-code)
-├── sample-data/                # Sample CSV/XLSX files for testing
-├── .planning/                  # GSD planning documents (AI-generated)
-├── .agents/                    # Agent skill definitions
-├── .claude/                    # Claude skill definitions
-├── .venv/                      # Python virtual environment (not committed)
-├── .ruff_cache/                # Ruff linter cache (not committed)
-├── SETUP.md                    # Development environment setup guide
-├── DEVELOPMENT_TODOS.md        # Prioritized feature backlog
-├── bugscan-report.txt          # Bug scan output
-└── skills-lock.json            # Agent skills lock file
+├── apps/
+│   ├── web/                    # React 19 SPA (Vite, Cloudflare Pages)
+│   │   ├── src/
+│   │   │   ├── pages/          # Route-level screens
+│   │   │   ├── components/     # Shared UI, charts, PDF documents
+│   │   │   ├── hooks/          # API and state hooks
+│   │   │   ├── __tests__/      # Web tests (jsdom)
+│   │   │   ├── App.tsx         # Route table
+│   │   │   ├── main.tsx        # Entry: providers, router
+│   │   │   └── index.css       # Design tokens as CSS variables
+│   │   ├── public/             # Static assets (favicon)
+│   │   └── wrangler.jsonc      # Pages/Worker config
+│   └── worker/                 # Hono API (Cloudflare Workers)
+│       ├── src/
+│       │   ├── routes/         # HTTP handlers, one Hono app per file
+│       │   ├── middleware/     # Clerk auth, org gate
+│       │   ├── lib/            # Parser, plans, FRED client/crypto, utils
+│       │   ├── db/             # Neon client, schema, migrations
+│       │   ├── __tests__/      # Worker tests (Workers runtime)
+│       │   ├── matcher.ts      # Pure matching algorithm
+│       │   ├── ALGORITHM-SPEC.md
+│       │   ├── index.ts        # Worker entry, route mounting
+│       │   └── types.ts        # Env and context Variables
+│       ├── wrangler.jsonc      # Worker config and non-secret vars
+│       └── worker-configuration.d.ts
+├── brand-identity/             # Logo, tokens, guidelines (design assets)
+├── brand-identity-pharma-apps/ # Second copy of brand assets, with mockups
+├── design-system/pharmiq/      # MASTER.md design-system notes
+├── sample-data/                # Sample FRED-style CSVs for manual testing
+├── .github/workflows/          # CI and software-factory workflows
+├── .claude/                    # Project skills and settings
+├── .githooks/                  # pre-commit and pre-push hooks
+├── .planning/                  # GSD planning artifacts (not app code)
+├── CLAUDE.md, AGENTS.md        # Agent and project instructions
+├── DESIGN.md, PRODUCT.md       # Design and product notes
+└── factory.config.yml          # Software-factory configuration
 ```
 
-**Note:** The frontend directory name contains a typo: `dead-stock-tranfer-app` (missing second 'r' in "transfer"). This is the actual directory name — do not correct it in file paths.
+Git-ignored legacy trees (`stock_transfer_project/`, `dead-stock-tranfer-app/`) may still be on disk. They are the old Django and CRA code and are not part of the current system. Do not read them as current.
 
-## Frontend Structure
+## Directory Purposes
 
-```
-dead-stock-tranfer-app/
-├── public/
-│   ├── index.html              # HTML shell; root <div id="root">
-│   ├── favicon.ico
-│   ├── manifest.json
-│   └── robots.txt
-├── src/
-│   ├── App.js                  # Entire application: all components, state, handlers
-│   ├── App.css                 # Application styles
-│   ├── App.test.js             # Placeholder test file
-│   ├── firebase-config.js      # Firebase config (env vars only; currently unused)
-│   ├── index.js                # React entry point; mounts <App /> to #root
-│   ├── index.css               # Global CSS (Tailwind base imports)
-│   ├── logo.svg                # Default CRA logo (unused in production)
-│   ├── reportWebVitals.js      # CRA web vitals reporter
-│   └── setupTests.js           # Jest setup (imports @testing-library/jest-dom)
-├── .env.example                # Example environment variable template
-├── package.json                # npm manifest; defines CRA scripts and dependencies
-└── package-lock.json           # npm lockfile
-```
+**`apps/web/src/pages/`:**
+- Purpose: One component per route.
+- Contains: `Dashboard.tsx`, `UploadPage.tsx`, `MatchPage.tsx`, `BillingPage.tsx`, `OrgSetup.tsx`, `SignIn.tsx`.
+- Key files: `apps/web/src/pages/MatchPage.tsx` (match run and results), `apps/web/src/pages/MatchPage.ee-gate.test.tsx` (enterprise gate test).
 
-**Key frontend files:**
-- `dead-stock-tranfer-app/src/App.js` — the entire application lives here. Contains `VirtualizedTable`, `UserView`, `AdminView`, `FileUploader` components plus all event handlers and state. 344 lines.
-- `dead-stock-tranfer-app/src/index.js` — entry point; renders `<App />` inside `React.StrictMode`.
-- `dead-stock-tranfer-app/src/firebase-config.js` — reads Firebase env vars but is not imported by `App.js` or `index.js`.
+**`apps/web/src/components/`:**
+- Purpose: Reusable UI and report documents.
+- Contains: Store cards, upload modal, charts (`DeadStockChart.tsx`, `PostMatchChart.tsx`), scorecard, cost report, layout (`AppShell.tsx`, `NavItem.tsx`), route guard (`ProtectedRoute.tsx`), PDF documents (`TransferReportPDF.tsx`, `EthicalExchangePDF.tsx`), and `pdfTheme.ts`.
+- Key files: `apps/web/src/components/ProtectedRoute.tsx`, `apps/web/src/components/UploadModal.tsx`.
+- Note: Some tests sit next to the component (`DeadStockScorecard.test.tsx`, `UploadModal.test.tsx`, `EthicalExchangePDF.test.tsx`).
 
-## Backend Structure
+**`apps/web/src/hooks/`:**
+- Purpose: Data access and client state. Each hook maps to one API resource.
+- Contains: `useFetch.ts` (attaches Clerk token), `useStores.ts`, `useMatchRun.ts`, `useUsage.ts`, `useScorecard.ts`, `useDeadStockSummary.ts`.
+- Key files: `apps/web/src/hooks/useFetch.ts`.
 
-```
-stock_transfer_project/
-├── api/                            # Django application ("api" app)
-│   ├── migrations/
-│   │   ├── 0001_initial.py         # Initial migration: creates Sale table
-│   │   └── __init__.py
-│   ├── __init__.py
-│   ├── admin.py                    # Django admin registrations
-│   ├── apps.py                     # App config (ApiConfig)
-│   ├── models.py                   # Sale model definition
-│   ├── tests.py                    # Empty test stub (Django default)
-│   ├── urls.py                     # URL patterns for the api app
-│   └── views.py                    # All API view functions + CSV/XLSX parsing logic
-├── stock_transfer_project/         # Django project package
-│   ├── __init__.py
-│   ├── asgi.py                     # ASGI entry point
-│   ├── settings.py                 # Project settings (DB, CORS, installed apps)
-│   ├── urls.py                     # Root URL config (mounts /admin/ and /api/)
-│   └── wsgi.py                     # WSGI entry point
-├── .env.example                    # Example environment variable template
-├── db.sqlite3                      # SQLite database file (generated; not committed)
-├── manage.py                       # Django management script
-└── requirements.txt                # Python dependencies
-```
+**`apps/web/src/__tests__/`:**
+- Purpose: Page-level and shared web tests.
+- Contains: `BillingPage.test.tsx`, `UpgradeModal.test.tsx`, `setup.ts` (jsdom setup).
 
-**Key backend files:**
-- `stock_transfer_project/api/models.py` — defines the single `Sale` model with fields: `sku`, `store`, `rou`, `is_ranged`, `description`.
-- `stock_transfer_project/api/views.py` — all business logic: `HEADER_ALIASES` dict, `find_header_row()`, `normalize_headers()`, `upload_sales_data()`, `find_transfer_matches()`.
-- `stock_transfer_project/api/urls.py` — maps `upload-sales/` and `find-matches/` to their view functions.
-- `stock_transfer_project/stock_transfer_project/settings.py` — configures SQLite database, CORS origins, installed apps including `corsheaders`.
-- `stock_transfer_project/stock_transfer_project/urls.py` — root router: `admin/` and `api/` prefix.
+**`apps/worker/src/routes/`:**
+- Purpose: HTTP surface. One file per route group.
+- Contains: `health.ts`, `upload.ts`, `match.ts`, `billing.ts`, `dead-stock-summary.ts`, `scorecard.ts`, `webhook.ts`.
+- Key files: `apps/worker/src/routes/match.ts` (usage metering and match), `apps/worker/src/routes/webhook.ts` (Stripe, public).
 
-## Supporting Files
+**`apps/worker/src/middleware/`:**
+- Purpose: Auth stages applied to `/api/*`.
+- Contains: `auth.ts` (`clerkAuth`, `requireOrg`).
 
-**`sample-data/`:**
-- `sample_sales_data.csv` — example master sales data (4 stores, ~20 SKUs); upload via Admin view
-- `sample_deadstock_data.csv` — example dead stock from one store; upload via User view
-- `sample_sales_data.xlsx` — Excel version of the sales data
-- `README.md` — explains sample data format and testing workflow
+**`apps/worker/src/lib/`:**
+- Purpose: Stateless helpers and integrations.
+- Contains: `parser.ts` (CSV and XLSX reading, column mapping), `plans.ts` (`PLAN_LIMITS`), `fred-client.ts` and `fred-crypto.ts` (FRED integration, in progress), `utils.ts` (`toBool`, `requireProTier`).
 
-**`brand-identity-pharma-apps/`:**
-- Non-code directory containing brand strategy documents, logo assets, color palettes, typography specs, and UI mockups.
-- Has its own `.agents/` and `.claude/` subdirectories for brand-related AI skill definitions.
-- Not consumed by the running application.
+**`apps/worker/src/db/`:**
+- Purpose: Database access and schema.
+- Contains: `client.ts` (`withOrgContext`), `schema.sql` (base schema with RLS), `migrations/` (numbered SQL: `001-add-store-number.sql`, `002-v1.1-schema.sql`, `003-snapshot-reporting-period.sql`, `004-fred-integration.sql`).
 
-**`bugscan-report.txt`:** Output from a static analysis / bug scan tool at the repo root.
+**`apps/worker/src/__tests__/`:**
+- Purpose: Worker unit and route tests (run under Vitest in the Workers pool).
+- Contains: One test file per route or module: `auth.test.ts`, `billing.test.ts`, `match.test.ts`, `matcher.test.ts`, `parser.test.ts`, `upload.test.ts`, `webhook.test.ts`, `fred-client.test.ts`, `fred-crypto.test.ts`, and others.
 
-**`.planning/codebase/`:** GSD-generated codebase analysis documents (this file and ARCHITECTURE.md).
+**`.github/workflows/`:**
+- Purpose: CI (`ci.yml` runs tests, typecheck, and the web build) and software-factory automation (`factory*.yml`, `no-go-guard.yml`, `reviews-settled.yml`, `ocr-review.yml`).
 
-## Entry Points
+**`brand-identity/`, `brand-identity-pharma-apps/`, `design-system/`:**
+- Purpose: Brand and design-system sources. `DESIGN.md` at the root and the CSS variables in `apps/web/src/index.css` are the working references. Not imported by the apps.
 
-**Start the backend (Django dev server):**
-```bash
-# From repo root, with virtual environment activated:
-cd stock_transfer_project
-python manage.py runserver
-# API available at: http://127.0.0.1:8000/api
-# Admin UI at:      http://127.0.0.1:8000/admin
-```
+## Key File Locations
 
-**Start the frontend (React dev server):**
-```bash
-# From repo root:
-cd dead-stock-tranfer-app
-npm start
-# App available at: http://localhost:3000
-```
+**Entry Points:**
+- `apps/worker/src/index.ts`: Worker app, mounts all routes.
+- `apps/web/src/main.tsx`: Web entry, providers.
+- `apps/web/src/App.tsx`: Web route table.
 
-**Run database migrations (first-time setup or after model changes):**
-```bash
-cd stock_transfer_project
-python manage.py migrate
-```
+**Configuration:**
+- `apps/web/vite.config.ts`, `apps/web/vitest.config.ts`: Web build and tests.
+- `apps/web/tsconfig.app.json`: Web TypeScript (strict, fails on unused locals and parameters).
+- `apps/worker/wrangler.jsonc`: Worker bindings and vars. `FRED_API_BASE_URL` lives here.
+- `apps/worker/src/types.ts`: `Env` binding types.
+- `apps/worker/.dev.vars.example`, `apps/web/.env.example`: Local config templates. Real `.dev.vars` and `.env` files stay uncommitted.
+- `factory.config.yml`: Software-factory configuration.
 
-**Run backend tests:**
-```bash
-cd stock_transfer_project
-python manage.py test
-```
+**Core Logic:**
+- `apps/worker/src/matcher.ts`: Matching algorithm.
+- `apps/worker/src/routes/match.ts`: Match run orchestration and quota.
+- `apps/worker/src/lib/parser.ts`: FRED file parsing.
+- `apps/worker/src/lib/plans.ts`: Tier limits.
 
-**Run frontend tests:**
-```bash
-cd dead-stock-tranfer-app
-npm test
-```
+**Database:**
+- `apps/worker/src/db/schema.sql`: Base schema, RLS policies.
+- `apps/worker/src/db/migrations/`: Hand-applied migrations.
+
+**Testing:**
+- `apps/worker/src/__tests__/`: Worker tests.
+- `apps/web/src/__tests__/`, and `*.test.tsx` beside components and pages: Web tests.
+- `sample-data/`: Sample inputs for manual runs.
 
 ## Naming Conventions
 
 **Files:**
-- Backend Python files: `snake_case.py` (standard Django convention)
-- Frontend JS files: `PascalCase.js` for components (`App.js`), `camelCase.js` for utilities (`reportWebVitals.js`, `firebase-config.js`)
+- React components: PascalCase `.tsx` matching the export, for example `StoreCard.tsx`, `UploadModal.tsx`.
+- Hooks: `useX.ts` camelCase, for example `useMatchRun.ts`.
+- Worker routes: kebab-case `.ts` in `routes/`, for example `dead-stock-summary.ts`.
+- Worker modules and libs: camelCase `.ts`, for example `matcher.ts`, `fred-client.ts`. Note that `fred-client.ts` mixes kebab-case, so new files in `lib/` should follow whichever is nearest.
+- Migrations: three-digit prefix with kebab-case description, for example `004-fred-integration.sql`.
+- Tests: `*.test.ts` or `*.test.tsx`, placed in `__tests__/` for the worker and in either place for the web.
+- Pure-logic specs: uppercase `.md` next to the code, for example `ALGORITHM-SPEC.md`.
 
 **Directories:**
-- Frontend: kebab-case (`dead-stock-tranfer-app`)
-- Backend Django app: snake_case (`stock_transfer_project`, `api`)
-- Sample data: snake_case filenames (`sample_sales_data.csv`)
+- Lowercase, single word or kebab-case: `routes`, `middleware`, `dead-stock-summary` is a file, not a directory.
+
+**Functions and identifiers:**
+- Camel-case functions. Hono route variables are named `<name>Route` (`matchRoute`, `billingRoute`).
 
 ## Where to Add New Code
 
 **New API endpoint:**
-1. Add view function to `stock_transfer_project/api/views.py`
-2. Add URL pattern to `stock_transfer_project/api/urls.py`
+- Handler: new or existing file in `apps/worker/src/routes/` (kebab-case). Create a `new Hono<{ Bindings: Env; Variables: Variables }>()` and export it as default.
+- Mount: add `app.route('/api', yourRoute)` in `apps/worker/src/index.ts`. Keep it after the `app.use('/api/*', ...)` line.
+- Tenant queries: wrap with `withOrgContext` from `apps/worker/src/db/client.ts`.
+- Tests: `apps/worker/src/__tests__/<name>.test.ts`.
 
-**New database model:**
-1. Add class to `stock_transfer_project/api/models.py`
-2. Run `python manage.py makemigrations` and `python manage.py migrate`
-3. Register in `stock_transfer_project/api/admin.py` if admin access is needed
+**New database table:**
+- Add `CREATE TABLE` plus `ENABLE` and `FORCE ROW LEVEL SECURITY` and an `org_id` column. Put it in a new numbered file in `apps/worker/src/db/migrations/` (next free number, for example `005-...sql`). Grant access to `pharmiq_app`. Apply by hand. Mirror into `apps/worker/src/db/schema.sql` if it is the base schema.
 
-**New frontend component:**
-- Currently: add directly to `dead-stock-tranfer-app/src/App.js` (the existing pattern)
-- Preferred for larger components: create `dead-stock-tranfer-app/src/components/ComponentName.js` and import into `App.js` (per `DEVELOPMENT_TODOS.md` Task 6.4 which references `src/components/StockComparisonView.js`)
+**New matching or parsing logic:**
+- Pure algorithm changes: `apps/worker/src/matcher.ts`, and update `apps/worker/src/ALGORITHM-SPEC.md` in the same change.
+- New FRED Office file format or header alias: `apps/worker/src/lib/parser.ts` (`HEADER_ALIASES`, `parseRouFile`, `parseDeadStockFile`).
+- Tests: `apps/worker/src/__tests__/matcher.test.ts` or `parser.test.ts`.
 
-**New frontend tests:**
-- Add to `dead-stock-tranfer-app/src/App.test.js` or create new `*.test.js` files in `src/`
+**New tier limit:**
+- `apps/worker/src/lib/plans.ts` (`PLAN_LIMITS`).
 
-**New backend tests:**
-- Add to `stock_transfer_project/api/tests.py` or create `stock_transfer_project/api/test_views.py` and `stock_transfer_project/api/test_models.py`
+**New page:**
+- Component: `apps/web/src/pages/<Name>.tsx` (PascalCase, default export).
+- Route: add to `apps/web/src/App.tsx` inside `ProtectedRoute`. Use `requireOrg={true}` unless the page must work before an org exists.
+- Data: new hook in `apps/web/src/hooks/useX.ts` that calls `useFetch`.
+
+**New component:**
+- Shared UI: `apps/web/src/components/<Name>.tsx`.
+- Styling: use the CSS variables from `apps/web/src/index.css` (for example `var(--ink)`, `var(--chart-1)`). See `DESIGN.md`.
+- PDF document: `apps/web/src/components/<Name>PDF.tsx`, loaded on demand, using `pdfTheme.ts` for font and colours.
+
+**New hook:**
+- Implementation: `apps/web/src/hooks/useX.ts`. Make API calls with `useFetch`, not raw `fetch`.
+
+**Shared utilities:**
+- Worker: `apps/worker/src/lib/utils.ts`.
+- Web: there is no shared utils folder yet. Put helpers next to their only caller, or in `apps/web/src/components/pdfTheme.ts` for PDF-only values.
+
+## Special Directories
+
+**`apps/web/node_modules/`, `apps/worker/node_modules/`:**
+- Purpose: Installed dependencies.
+- Generated: Yes.
+- Committed: No.
+
+**`apps/worker/worker-configuration.d.ts`:**
+- Purpose: Generated Cloudflare binding types.
+- Generated: Yes (by Wrangler).
+- Committed: Yes.
+
+**`.planning/`:**
+- Purpose: GSD planning artifacts, including `.planning/codebase/` (these documents).
+- Generated: Partly (by GSD commands).
+- Committed: Yes.
+
+**`brand-identity/`, `brand-identity-pharma-apps/`:**
+- Purpose: Design sources. Two copies exist; treat `brand-identity/` as the primary.
+- Generated: No.
+- Committed: Yes.
+
+**`.claude/`, `.githooks/`:**
+- Purpose: Agent skills and settings; git hooks (`pre-commit`, `pre-push`).
+- Committed: Yes.
 
 ---
 
-*Structure analysis: 2026-03-27*
+*Structure analysis: 2026-12-28*
