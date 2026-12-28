@@ -1,141 +1,158 @@
+---
+last_mapped_commit: db9c13b7c0d3da8b9b77f3e426882897e710dea2
+last_mapped_at: 2026-12-28
+---
 # Coding Conventions
 
-**Analysis Date:** 2026-03-27
+**Analysis Date:** 2026-12-28
 
-## Naming Conventions
+## Naming Patterns
 
 **Files:**
-- React components: PascalCase-ish descriptive names — `App.js`, `App.css`, `App.test.js`
-- Django modules: lowercase snake_case — `models.py`, `views.py`, `tests.py`, `admin.py`, `urls.py`
-- Django project/app directories: lowercase snake_case — `stock_transfer_project/`, `api/`
+- React components: PascalCase `.tsx`, one component per file, e.g. `apps/web/src/components/StoreCard.tsx`, `apps/web/src/components/UploadModal.tsx`
+- React hooks: camelCase starting with `use`, `.ts` extension, e.g. `apps/web/src/hooks/useFetch.ts`, `apps/web/src/hooks/useMatchRun.ts`
+- Pages: PascalCase in `apps/web/src/pages/`, e.g. `MatchPage.tsx`, `BillingPage.tsx`
+- Pure helpers and PDF theme modules: camelCase, e.g. `apps/web/src/components/pdfTheme.ts`
+- Worker route modules: kebab-case in `apps/worker/src/routes/`, e.g. `dead-stock-summary.ts`, `match.ts`, `upload.ts`
+- Worker library and core modules: lowercase single words or kebab-case, e.g. `apps/worker/src/lib/parser.ts`, `apps/worker/src/lib/fred-client.ts`, `apps/worker/src/matcher.ts`
+- Migrations: numbered, kebab-case SQL, e.g. `apps/worker/src/db/migrations/004-fred-integration.sql`
+- Tests: `*.test.ts` / `*.test.tsx`. Web tests sit beside the component (`apps/web/src/components/UploadModal.test.tsx`) or in `apps/web/src/__tests__/`. Worker tests live in `apps/worker/src/__tests__/`, named after the module (`match.test.ts`, `upload.test.ts`)
 
-**JavaScript/React functions and variables:**
-- React components: PascalCase — `VirtualizedTable`, `UserView`, `AdminView`, `FileUploader`, `SunIcon`, `MoonIcon`
-- Event handlers: camelCase prefixed with `handle` — `handleFileUpload`, `handleSelectItem`, `handleSelectAll`, `handleDeselectAll`, `handleThemeSwitch`
-- State variables: camelCase — `selectedStore`, `isLoading`, `expandedRow`, `sortConfig`, `rangedOnlyFilter`, `selectedItems`
-- Utility functions: camelCase verb phrases — `requestSort`, `renderStatusMessage`, `renderRow`, `getSortIndicator`, `exportToPDF`
-- Constants: SCREAMING_SNAKE_CASE for module-level constants — `API_BASE_URL`
+**Functions:**
+- camelCase for all functions: `computeReportingPeriod` (`apps/worker/src/routes/upload.ts`), `requireProTier` (`apps/worker/src/lib/utils.ts`), `withOrgContext` (`apps/worker/src/db/client.ts`)
+- React components are `export default function Name(...)`, e.g. `apps/web/src/components/StoreCard.tsx`
+- Hooks are named exports: `export function useFetch()` (`apps/web/src/hooks/useFetch.ts`)
+- Hono middleware is a named export created with `createMiddleware`: `clerkAuth`, `requireOrg` in `apps/worker/src/middleware/auth.ts`
+- Route modules export a Hono instance as default: `export default uploadRoute` pattern, mounted in `apps/worker/src/index.ts`
 
-**Python:**
-- Functions: snake_case — `find_header_row`, `normalize_headers`, `upload_sales_data`, `find_transfer_matches`
-- Classes: PascalCase — `Sale`
-- Model fields: snake_case — `sku`, `store`, `rou`, `is_ranged`
-- Constants/dicts: SCREAMING_SNAKE_CASE — `HEADER_ALIASES`
-- URL patterns: hyphen-kebab-case — `upload-sales/`, `find-matches/`
-- URL pattern names: snake_case — `upload_sales_data`, `find_transfer_matches`
+**Variables:**
+- camelCase locals and props. Constants in SCREAMING_SNAKE_CASE for module-level limits: `MAX_BYTES` in `apps/worker/src/routes/upload.ts`
+- Boolean helpers are explicit: `toBool` in `apps/worker/src/lib/utils.ts`. Use it on every NEON boolean column, never `Boolean()` or `!!`, because the HTTP driver returns the string `"false"`
 
-**API response shape:**
-- camelCase keys in JSON responses to match frontend expectations — `isRanged`, `sellThrough`, `bestMatch`, `allMatches`, `totalCost`
-- Python model field `is_ranged` is explicitly converted to `isRanged` in the view response dict
+**Types:**
+- Interfaces for props and API shapes: `interface StoreCardProps` in `apps/web/src/components/StoreCard.tsx`; `export interface MatchResult` in `apps/web/src/hooks/useMatchRun.ts`
+- Web API response types are mirrored by hand from the worker. `apps/web/src/hooks/useMatchRun.ts` says to keep them in sync with `apps/worker/src/matcher.ts`
+- Type-only imports use `import type` (`apps/worker/src/routes/match.ts`, `apps/worker/src/types.ts` consumers)
+- Shared worker bindings are typed in `apps/worker/src/types.ts` as `Env` and `Variables`
 
 ## Code Style
 
-**Frontend (JavaScript/React):**
-- ESLint config in `dead-stock-tranfer-app/package.json` extending `react-app` and `react-app/jest`
-- No separate Prettier config found — formatting appears manual/editor-driven
-- 4-space indentation
-- Single-quote strings not enforced (mixed usage observed)
-- Inline JSX for small sub-components defined inside the main `App` function body (`FileUploader`, `UserView`, `AdminView`)
-- Long JSX lines are NOT broken across multiple lines for inline sub-components (e.g., `FileUploader` and `AdminView` are single-line JSX)
-- Arrow functions used for event handlers and short callbacks
-- `async/await` for all async operations (not `.then()` chains)
+**Formatting:**
+- No Prettier config is present in either app. Not detected.
+- Indentation is 2 spaces. Semicolons are used.
+- Quote style differs by app and by file type:
+  - Web source and web tests use single quotes (`apps/web/src/components/StoreCard.tsx`, `apps/web/src/hooks/useFetch.ts`)
+  - Worker source uses single quotes (`apps/worker/src/routes/match.ts`)
+  - Worker tests use double quotes (`apps/worker/src/__tests__/match.test.ts`)
+  - When editing a file, match the quote style already used in that file
+- Trailing commas appear in multi-line arguments and objects
+- Long JSX class strings are kept on one line in `className`; multi-line JSX attributes are used when a tag has several props
 
-**Backend (Python):**
-- Ruff linter cache present at `.ruff_cache/` — Ruff is the linting tool
-- No `pyproject.toml` or `.ruff.toml` config file found — Ruff runs with defaults
-- PEP 8 style generally followed
-- 4-space indentation
-- Module-level file comment `# FILE: api/views.py` and `# This file defines...` used as header comments
-- Standard Django project layout without customisation
+**Linting:**
+- No ESLint config or ESLint dependency in `apps/web/package.json` or `apps/worker/package.json`. Not detected.
+- Type checking is the enforced static gate:
+  - `apps/web/tsconfig.app.json`: `strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noUncheckedSideEffectImports`, `isolatedModules`, `jsx: react-jsx`
+  - `apps/worker/tsconfig.json`: `strict`, `skipLibCheck`, `noEmit`. It does not set `noUnusedLocals`.
+- Unused variables in the web app fail the typecheck. Prefix intentionally unused catch bindings with `_` (`catch (_err)` in `apps/worker/src/routes/upload.ts`)
 
-## Component/Module Patterns
+## Import Organization
 
-**React (`dead-stock-tranfer-app/src/App.js`):**
-- Single-file architecture: the entire frontend lives in one 344-line `App.js`
-- One default export — the main `App` function component
-- Sub-components defined as named `const` arrow functions or named function declarations inside `App.js` at module scope (not inside the parent component body), with the exception of `UserView`, `AdminView`, and `FileUploader` which are defined inside `App()`
-- `VirtualizedTable` is a standalone functional component at module level; it accepts `rows`, `rowHeight`, `renderRow`, and `tableHeaders` props
-- All state managed in top-level `App()` via `useState`; no context, no Redux
-- `useMemo` used for derived state: `filteredAndSortedMatches`, `totalTransferCost`
-- `useEffect` used for a single side-effect: syncing `theme` state to `localStorage` and `document.documentElement`
-- Tailwind CSS utility classes used directly on JSX elements — `App.css` contains only the leftover Create React App boilerplate and is not actively used
+**Order (observed):**
+1. Framework and third-party packages (`react`, `hono`, `@clerk/react`, `@neondatabase/serverless`)
+2. Shared types with `import type` (`../types`, `../matcher`)
+3. Local modules (`../db/client`, `../lib/parser`, `./FileStatusBadge`)
 
-**Django (`stock_transfer_project/api/`):**
-- Standard function-based views (FBVs) — no class-based views, no Django REST Framework
-- Views decorated with `@csrf_exempt` (both endpoints)
-- Single `Sale` model in `api/models.py`
-- All business logic in `api/views.py`
-- `api/admin.py` is empty (no models registered)
-- URL routing: `api/urls.py` → included from project-level `stock_transfer_project/urls.py`
+**Path Aliases:**
+- None configured. Use relative imports (`../hooks/useStores`, `../db/client`). Web `tsconfig` sets `moduleResolution: bundler` and `allowImportingTsExtensions`, but code does not use aliases.
 
-## Import Patterns
+**React imports:**
+- The automatic JSX runtime is in use. Import only the React names you use (`import { useCallback, useRef } from 'react'`). Never import the `React` namespace for JSX.
+- Exception: `apps/web/src/__tests__/BillingPage.test.tsx` imports `React` because it uses `React.ReactNode` as a type.
 
-**JavaScript/React:**
-```js
-// Third-party first, then local
-import React, { useState, useRef, useMemo, useEffect } from 'react';
-```
-- Named React hooks destructured in the single import line
-- No local file imports observed (single-file frontend)
-- No path aliases
+## Error Handling
 
-**Python (Django views):**
-```python
-# Standard library (not used)
-# Third-party
-import pandas as pd
-# Django core
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-# Local app
-from .models import Sale
-```
-- Follows PEP 8 import grouping: third-party → Django framework → relative local
-- Relative imports used for local app modules (`from .models import Sale`)
+**Worker route handlers** (`apps/worker/src/routes/*.ts`):
+- Each handler body is wrapped in `try { ... } catch (err)`. The catch logs with a bracketed module tag and returns a generic JSON 500:
+  ```typescript
+  } catch (err) {
+    console.error('[match] handler error:', err);
+    return c.json({ error: 'Match run failed — please try again.' }, 500);
+  }
+  ```
+  Examples: `apps/worker/src/routes/match.ts`, `apps/worker/src/routes/scorecard.ts`, `apps/worker/src/routes/billing.ts`
+- Validation failures return early with 400 and a message, before any database write: `return c.json({ error: '...' }, 400);`. Validate all input before the first write. See the CR-03 comment in `apps/worker/src/routes/upload.ts`.
+- Add `field` to the error body when a single form field is at fault: `{ error: '...', field: 'rouFile' }` (413 and 400 in `apps/worker/src/routes/upload.ts`)
+- Authentication and tenancy failures use middleware: 401 from `clerkAuth`, 403 from `requireOrg` (`apps/worker/src/middleware/auth.ts`)
+- Non-throwing guard helpers return a `Response` and callers must check it: `requireProTier` returns `PlanTier | Response`; callers check `tier instanceof Response` and return it immediately (`apps/worker/src/lib/utils.ts`)
+- Error bodies are always JSON `{ error }`. Do not return plain text errors from `/api/*` routes.
 
-## Comment Style
+**Web hooks** (`apps/web/src/hooks/*.ts`):
+- Async actions wrap the call in `try / catch / finally`, store the message in state, and clear dependent data on failure. From `apps/web/src/hooks/useMatchRun.ts`:
+  ```typescript
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Match run failed');
+    setResults([]);
+    } finally {
+    setLoading(false);
+  }
+  ```
+- Read the server error body and surface `body.error` when `res.ok` is false: `throw new Error(body.error || \`Match run failed (${res.status})\`)`
 
-**JavaScript:**
-- Section dividers use `// ---` banners: `// --- State Management ---`, `// --- EFFECT for theme changes ---`
-- Inline comments on logic steps: `// Check if jsPDF library is loaded, if not, load it.`
-- Development notes with `// --- NEW LOGIC IS HERE ---` / `// --- END NEW LOGIC ---` markers
-- No JSDoc used
+**Logging errors on the server:**
+- Use `console.error` with a bracketed prefix naming the module: `'[billing] usage error:'`, `'[webhook] signature verification failed:'`. No logging framework is used.
 
-**Python:**
-- Module-level header comment on each file explaining its purpose
-- Docstrings on all view functions and the `Sale` model using standard triple-quoted strings
-- Inline `#` comments on model fields explaining intent: `# db_index=True makes lookups by SKU very fast`
-- Class `Meta` uses inline comments: `# Ensures that each SKU can only have one entry per store.`
+## Logging
 
-## Error Handling Patterns
+**Framework:** `console` only (`console.error` in worker routes and middleware).
 
-**Frontend:**
-- `try/catch/finally` blocks wrap all `fetch` calls in `handleFileUpload`
-- Errors caught and surfaced via `setMessage(`Error: ${error.message}`)` for display to user
-- `console.error()` used for developer-facing logging alongside user-facing `setMessage`
-- PDF export uses a nested `async` function (`loadScriptsAndExport`) with its own `try/catch`
-- `response.ok` checked after fetch; a non-OK response throws via `throw new Error(data.error || 'Something went wrong')`
-- `finally` block always calls `setIsLoading(false)` to reset loading state
+**Patterns:**
+- Log only in `catch` blocks, with a `[module]` prefix. Do not log request bodies, tokens, or FRED credentials. `apps/worker/src/middleware/auth.ts` logs the Clerk error object only.
+- No `console.log` in production paths of `apps/worker/src` or `apps/web/src`.
 
-**Backend:**
-- Broad `except Exception as e` catch-all on all view processing logic
-- Returns `JsonResponse({'error': str(e)}, status=500)` on any unhandled exception
-- Specific input validation returns `status=400` with descriptive error messages before processing
-- No custom exception classes; no structured error logging
+## Comments
 
-## Configuration Patterns
+**When to Comment:**
+- File headers in worker modules: a `// FILE: apps/worker/src/...` line followed by a description of the route or module (`apps/worker/src/routes/upload.ts`, `apps/worker/src/routes/match.ts`)
+- Comments explain *why*, especially for workarounds and ordering rules. Examples: why `clerkAuth` passes `authorizedParties` (`apps/worker/src/middleware/auth.ts`), why the NEON transaction callback must be synchronous (`apps/worker/src/db/client.ts`), and why `toBool` exists (`apps/worker/src/lib/utils.ts`)
+- Tag decisions with the phase or finding ID they came from, e.g. `// Phase 19 gap closure (CR-03 fix)`, `// F7:`, `// RESEARCH Pitfall 6`. Keep these tags so the reasoning can be traced.
+- Migration instructions live as comments in the route that depends on them (`MIGRATION REQUIRED` blocks in `apps/worker/src/routes/upload.ts`). Keep those blocks current when you add a migration.
 
-**Frontend:**
-- `API_BASE_URL` hardcoded as a constant inside `App()`: `'http://127.0.0.1:8000/api'`
-- Theme preference stored and read from `localStorage`
-- ESLint config embedded in `package.json` under `"eslintConfig"` key
-- Browserslist config embedded in `package.json`
+**JSDoc/TSDoc:**
+- Not used as a formal convention. Short `//` comments above functions are the norm (`computeReportingPeriod` in `apps/worker/src/routes/upload.ts`, `requireProTier` in `apps/worker/src/lib/utils.ts`).
 
-**Backend:**
-- Django settings in `stock_transfer_project/stock_transfer_project/settings.py`
-- `SECRET_KEY` reads from environment variable `DJANGO_SECRET_KEY` with an insecure fallback hardcoded for local dev
-- `DEBUG = True` hardcoded — not environment-driven
-- `ALLOWED_HOSTS = []` — not configured
-- `CORS_ALLOWED_ORIGINS` hardcoded to `localhost:3000` and `127.0.0.1:3000`
-- Database: SQLite, path relative to `BASE_DIR` — no environment variable for connection string
-- No `.env` file or `django-environ` / `python-decouple` package used
+## Function Design
+
+**Size:** Route handlers are long, with the full flow inline (`apps/worker/src/routes/upload.ts`, `apps/worker/src/routes/match.ts`). Extract pure logic into a helper when it needs its own tests (`computeReportingPeriod`, `matchTransfers` in `apps/worker/src/matcher.ts`).
+
+**Parameters:** Typed explicitly. Web components destructure props from a named interface: `({ store, onUploadClick }: StoreCardProps)`.
+
+**Return Values:**
+- Route handlers return `c.json(...)` with an explicit status code.
+- Hooks return a plain object of state plus actions (`{ results, warnings, unmatched, loading, error, hasRun, runMatch, upgradeTo }` in `apps/web/src/hooks/useMatchRun.ts`).
+
+**Stable callbacks:** `apps/web/src/hooks/useFetch.ts` keeps `getToken` in a ref and uses empty `useCallback` deps so the returned fetch function does not change between renders. Use this pattern when a hook must not re-run on Clerk session refresh.
+
+## Module Design
+
+**Exports:**
+- Components: default export. Hooks, utilities, and types: named exports.
+- Worker route modules: default export of a Hono instance. Shared worker helpers: named exports (`withOrgContext`, `toBool`, `requireProTier`).
+
+**Barrel Files:** Not used. Import each module directly.
+
+**Worker database access:**
+- Tenant queries go through `withOrgContext(c.env.DATABASE_URL, orgId, (tx) => tx\`...\`)` from `apps/worker/src/db/client.ts`. Pass a synchronous callback that returns the query.
+- Direct `neon()` transactions are used only in `apps/worker/src/routes/match.ts` and `apps/worker/src/routes/webhook.ts`, with comments explaining why.
+- Read the org from context with `c.get('orgId')`. Never take `orgId` from the body or query string.
+
+**Web data fetching:**
+- Call the worker only through `useFetch()` (`apps/web/src/hooks/useFetch.ts`), which adds the Clerk bearer token. Do not call `fetch` directly from components.
+- The base URL is `import.meta.env.VITE_WORKER_URL`.
+
+**Styling:**
+- Use Tailwind utility classes with the CSS variables from `apps/web/src/index.css`, e.g. `bg-[var(--surface-1)]`, `text-[var(--ink)]`, `text-[var(--color-teal-text)]`. Do not hard-code colour hex values in components. See `DESIGN.md`.
+- Interactive elements meet a 44px target: `min-h-[44px]`, and keyboard focus uses `focus-visible:outline-2`. See `apps/web/src/components/StoreCard.tsx`.
+
+---
+
+*Convention analysis: 2026-12-28*
