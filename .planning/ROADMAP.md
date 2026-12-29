@@ -148,10 +148,10 @@ Plans:
 
 Plans:
 **Wave 1**
-- [ ] 25-01-PLAN.md — Test a version that is not a string, and tidy two small review findings
+- [x] 25-01-PLAN.md — Test a version that is not a string, and tidy two small review findings
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 25-02-PLAN.md — Keep the API version in the sidebar when the user changes page
+- [x] 25-02-PLAN.md — Keep the API version in the sidebar when the user changes page
 
 ## Progress
 
@@ -168,4 +168,4 @@ Plans:
 | 22. Async Job Architecture | v1.3 | 0/TBD | Not started | - |
 | 23. Sync UI + Source Badges | v1.3 | 0/TBD | Not started | - |
 | 24. Health Version | v1.3 | 2/2 | Complete - Executed | 2026-12-28 |
-| 25. Version Label Polish | v1.3 | 0/2 | Not started | - |
+| 25. Version Label Polish | v1.3 | 2/2 | Executed | - |

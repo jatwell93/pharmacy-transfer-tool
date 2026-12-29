@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { UserButton, SignOutButton } from '@clerk/react';
 import { LayoutDashboard, Upload, GitCompare, CreditCard, Settings, LogOut, Sun, Moon, Menu, X } from 'lucide-react';
@@ -8,7 +8,7 @@ import logoFull from '../../../../brand-identity/logo/pharmiq-logo-full.svg';
 import logoReversed from '../../../../brand-identity/logo/pharmiq-logo-reversed.svg';
 
 interface AppShellProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 const ICON_BUTTON =

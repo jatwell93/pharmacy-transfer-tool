@@ -14,7 +14,7 @@ progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 8
-  completed_plans: 3
+  completed_plans: 5
   percent: 25
 ---
 
@@ -163,6 +163,9 @@ Recent decisions affecting current work:
 - [Phase 20-02]: normalizeStores accepts storeNumber/store_number/StoreNumber field aliases — FRED /store shape LOW confidence, defensive aliases required
 - [Phase 24-01]: health.ts uses a named JSON import of `version` from package.json, so only the version string is bundled, not scripts or dependencies
 - [Phase 24-02]: useApiVersion swallows every failure and returns null, so the sidebar label is informational and never breaks the shell
+
+- [Phase 25-01]: A version that is a number or an object is covered by two silent test cases; removing the typeof check in useApiVersion.ts makes exactly those two fail
+- [Phase 25-02]: useApiVersion keeps the version in a module-level variable for the page load (no localStorage or context); a failure stores nothing, so the next page asks again
 
 ### Roadmap Evolution
 
