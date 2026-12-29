@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-06-18)
 ## Current Position
 
 Phase: 20 — FRED Connection + Encrypted Key Storage
-Plan: 2 of 4 complete; Plan 03 (fred-connection.ts route) is next
+Plan: 1 of 4 complete (20-02). 20-01 code is committed but paused at its manual checkpoints (migration 004, FRED_ENCRYPTION_KEY), so it has no summary. Plan 03 (fred-connection.ts route) is the next code. Not yet deployed to Cloudflare as far as the repo shows: local dev needs FRED_ENCRYPTION_KEY in apps/worker/.dev.vars
 Status: In progress
 Last activity: 2026-12-29 — Phase 25 complete, transitioned to Phase 20. Reminder from quick task 261216-jil: migration 004 must be re-run by hand as neondb_owner
 
@@ -40,7 +40,7 @@ Progress: [████░░░░░░] 38% (2/6 phases)
 
 | Phase | Name | Requirements | Status |
 |-------|------|--------------|--------|
-| 20 | FRED Connection + Encrypted Key Storage | FRED-01..04, FRED-13, FRED-14 | Not started |
+| 20 | FRED Connection + Encrypted Key Storage | FRED-01..04, FRED-13, FRED-14 | In progress (1/4 plans) |
 | 21 | FRED Client + Transform + ROU Derivation | FRED-05..08 | Not started |
 | 22 | Async Job Architecture | FRED-09, FRED-12 | Not started |
 | 23 | Sync UI + Tier Gating | FRED-10, FRED-11, FRED-13, FRED-14 | Not started |

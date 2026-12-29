@@ -6,7 +6,7 @@ iteration: 1
 findings_in_scope: 7
 fixed: 6
 skipped: 1
-status: partial
+status: all_fixed  # WR-04 closed as not a defect; useFetch re-checked 2026-12-29
 ---
 
 # Phase 19: Code Review Fix Report
