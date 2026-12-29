@@ -51,3 +51,6 @@ node_modules/
 
 # GSD skills lockfile (local, not pinned in repo)
 skills-lock.json
+
+# GSD-generated status snapshot; STATE.md and ROADMAP.md are the source of truth
+.planning/state.json

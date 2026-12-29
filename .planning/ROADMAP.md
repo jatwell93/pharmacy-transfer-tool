@@ -163,7 +163,7 @@ Plans:
 | 17. Table Filters + Responsive Layout | v1.2 | 2/2 | Complete | 2026-05-14 |
 | 18. Ethical Exchange Export | v1.2 | 3/3 | Complete | 2026-06-01 |
 | 19. Dead Stock Scorecard | v1.2 | 9/9 | Complete | 2026-06-14 |
-| 20. FRED Connection + Encrypted Key Storage | v1.3 | 0/TBD | Not started | - |
+| 20. FRED Connection + Encrypted Key Storage | v1.3 | 1/4 | In Progress | - |
 | 21. FRED Client + Transform + ROU Derivation | v1.3 | 0/TBD | Not started | - |
 | 22. Async Job Architecture | v1.3 | 0/TBD | Not started | - |
 | 23. Sync UI + Source Badges | v1.3 | 0/TBD | Not started | - |

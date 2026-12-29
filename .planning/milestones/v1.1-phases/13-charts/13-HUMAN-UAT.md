@@ -42,14 +42,14 @@ result: [pending]
 
 ### 8. REQUIREMENTS.md checkboxes
 expected: VIZ-01, VIZ-02, VIZ-03 entries in .planning/REQUIREMENTS.md are marked [x] and status updated to "Complete"
-result: [pending]
+result: passed (2026-12-29, checked in milestones/v1.1-REQUIREMENTS.md, where the entries were archived)
 
 ## Summary
 
 total: 8
-passed: 0
+passed: 1
 issues: 0
-pending: 8
+pending: 7
 skipped: 0
 blocked: 0
 
