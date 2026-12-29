@@ -11,9 +11,9 @@ last_activity: 2026-12-28
 last_activity_desc: Phase 24 complete, transitioned to Phase 20
 state_head: 24f1c73c7d3a0da102085a8c46a70d78f1209708
 progress:
-  total_phases: 5
+  total_phases: 6
   completed_phases: 1
-  total_plans: 6
+  total_plans: 8
   completed_plans: 3
   percent: 25
 ---
@@ -34,7 +34,8 @@ Plan: 2 of 4 complete; Plan 03 (fred-connection.ts route) is next
 Status: In progress
 Last activity: 2026-12-28 — Phase 24 complete, transitioned to Phase 20. Reminder from quick task 261216-jil: migration 004 must be re-run by hand as neondb_owner
 
-Progress: [███░░░░░░░] 25% (1/5 phases)
+Progress: [███░░░░░░░] 25% (1/6 phases)
+Also planned: Phase 25 (Version Label Polish) — 2 plans, built by the factory
 
 ## v1.3 Phases
 
@@ -169,6 +170,7 @@ Recent decisions affecting current work:
 - v1.2 Phases 16–19 added: department/ranged parsing, table filters, EE export, scorecard
 - v1.3 Phases 20–23 added: FRED API integration (2026-06-18)
 - Phase 24 added: Health Version
+- Phase 25 added: Version Label Polish
 
 ### Pending Todos
 
