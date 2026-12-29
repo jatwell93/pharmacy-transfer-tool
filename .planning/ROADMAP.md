@@ -56,6 +56,7 @@ Milestone audit: [milestones/v1.2-MILESTONE-AUDIT.md](./milestones/v1.2-MILESTON
 - [ ] **Phase 22: Async Job Architecture** — Two-endpoint pattern: POST /fred/sync returns jobId (202), GET /fred/sync/:jobId processes one store per invocation, fred_sync_jobs state machine, partial-failure handling, stale-job expiry — no poll-loop inside a single Worker request
 - [ ] **Phase 23: Sync UI + Source Badges** — On-demand Sync button, client setInterval poll loop, stage-label progress, success/failure feedback, last-synced timestamp, per-store source badges; tier gate verified via Phase 20 backend enforcement
 - [x] **Phase 24: Health Version** (completed 2026-12-28)
+- [ ] **Phase 25: Version Label Polish**
 
 ## Phase Details
 
@@ -138,6 +139,20 @@ Plans:
 - D-03: the plan runs from start to finish with no checkpoint
 - D-06: no protected path is edited
 
+### Phase 25: Version Label Polish
+
+**Goal:** Close the four findings the Phase 24 review left open: the sidebar's version label stays in place when the user changes page, and a malformed version is covered by a test. This is the software factory's second trial and runs before the FRED phases.
+**Requirements**: TBD
+**Depends on:** Phase 24
+**Plans:** 2 plans
+
+Plans:
+**Wave 1**
+- [ ] 25-01-PLAN.md — Test a version that is not a string, and tidy two small review findings
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 25-02-PLAN.md — Keep the API version in the sidebar when the user changes page
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -153,3 +168,4 @@ Plans:
 | 22. Async Job Architecture | v1.3 | 0/TBD | Not started | - |
 | 23. Sync UI + Source Badges | v1.3 | 0/TBD | Not started | - |
 | 24. Health Version | v1.3 | 2/2 | Complete - Executed | 2026-12-28 |
+| 25. Version Label Polish | v1.3 | 0/2 | Not started | - |
