@@ -44,6 +44,8 @@ describe('AppShell API version label', () => {
     ['the API refuses the request', () => Promise.resolve(jsonResponse(403, { error: 'no', version: '9.8.7' }))],
     ['the request rejects', () => Promise.reject(new Error('network'))],
     ['the response has no version', () => Promise.resolve(jsonResponse(200, { orgId: 'org_1' }))],
+    ['the version is a number', () => Promise.resolve(jsonResponse(200, { version: 5 }))],
+    ['the version is an object', () => Promise.resolve(jsonResponse(200, { version: { major: 1 } }))],
     ['the body is not JSON', () => Promise.resolve(new Response('<html>', { status: 200 }))],
   ])('shows no version when %s', async (_name, respond) => {
     fetchApi.mockImplementation(respond);
